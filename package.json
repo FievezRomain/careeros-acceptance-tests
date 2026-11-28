@@ -24,6 +24,7 @@
     "test:application-tracking": "node scripts/test-application.mjs tracking",
     "test:message-drafts": "node scripts/test-communication.mjs",
     "test:message-delivery": "node scripts/test-communication.mjs delivery",
+    "test:application-follow-up": "node tests/application-follow-up.mjs",
     "traceability": "node scripts/check-traceability.mjs",
     "coverage:no-new-gaps": "node scripts/check-traceability.mjs --no-new-gaps",
     "coverage:full": "node scripts/check-traceability.mjs --require-full"

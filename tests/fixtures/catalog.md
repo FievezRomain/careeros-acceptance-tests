@@ -107,8 +107,8 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | BR-COM-002 | Approval applies to one concrete message version and cannot be reused after the content, recipient or attachment changes. A revised draft requires approval of the new version. |
 | BR-COM-003 | A repeated delivery request for the same approved message must not create a duplicate. Replaying the same request returns the original receipt. |
 | BR-COM-004 | A failed delivery remains distinguishable from a delivered message. Its receipt explains the reason and whether retrying the same delivery is safe. |
-| BR-COM-005 | A follow-up becomes due from the last meaningful application activity and the person's chosen delay; it is cancelled when the application reaches a terminal state. |
-| BR-COM-006 | A due follow-up creates a draft or reminder, never an unapproved external message. |
+| BR-COM-005 | A follow-up becomes due from the latest recorded application activity and the person's chosen delay. A terminal status cancels the follow-up. The application must still be eligible for the same activity when the workflow confirms delivery. |
+| BR-COM-006 | A due follow-up prepares or recovers one draft for that application activity. Reminders and drafts require no delivery approval. Delivery of the reviewed draft requires approval and a separate explicit confirmation. |
 | BR-COM-007 | The person can enable or disable each notification category and delivery channel independently. |
 | BR-COM-008 | In-app history and Telegram Bot delivery are the V1 notification channels. Email is not used. Telegram delivery starts only after explicit opt-in and successful account linking. |
 | BR-COM-009 | Equivalent events occurring close together are grouped so that the person is not notified repeatedly about the same change. |

@@ -18,6 +18,7 @@
     "test:ats-structure": "node scripts/test-ats.mjs structure",
     "test:ats-relevance": "node scripts/test-ats.mjs relevance",
     "test:ats-qualifications": "node scripts/test-ats.mjs qualifications",
+    "test:resume-ats-ui": "node --test tests/resume-ats-ui.acceptance.mjs",
     "traceability": "node scripts/check-traceability.mjs",
     "coverage:no-new-gaps": "node scripts/check-traceability.mjs --no-new-gaps",
     "coverage:full": "node scripts/check-traceability.mjs --require-full"

@@ -44,7 +44,9 @@ const host = createServer(async (req, res) => {
     if (req.method === 'POST') {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
-      input = JSON.parse(Buffer.concat(chunks).toString());
+      const body = Buffer.concat(chunks).toString();
+      assert.ok(body, 'Expected a JSON body for POST ' + url.pathname);
+      input = JSON.parse(body);
     }
     const key = req.headers['idempotency-key'];
     state.calls.push({ path: url.pathname, query: url.searchParams, key, input });
@@ -158,8 +160,10 @@ try {
   const startDeadline = Date.now() + 180_000;
   let ready = false;
   while (!ready && Date.now() < startDeadline && workerExit === undefined && !workerError) {
-    ready = await fetch(origin + '/healthz/readiness', { signal: AbortSignal.timeout(1000) })
-      .then(response => response.ok, () => false);
+    ready = await fetch(origin + '/webhook/v1/application-follow-ups', {
+      method: 'POST', body: '{}', signal: AbortSignal.timeout(1000),
+      headers: { 'Content-Type': 'application/json', 'X-CareerOS-Workflow-Key': 'readiness-probe' },
+    }).then(response => response.status === 403, () => false);
     if (!ready) await sleep(500);
   }
   if (workerError) throw workerError;

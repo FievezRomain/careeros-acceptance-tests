@@ -88,8 +88,8 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 
 | ID | Business rule |
 | --- | --- |
-| BR-APP-001 | An opportunity has at most one active application per person unless the person explicitly confirms that separate applications are intended. |
-| BR-APP-002 | An application follows the states draft, ready for approval, submitted, acknowledged, interview, offer, rejected, withdrawn or archived. |
+| BR-APP-001 | A person has at most one active application per opportunity group, including across versions of the same offer, unless the person explicitly confirms that a separate application is intended. |
+| BR-APP-002 | An application starts as a draft and follows the states draft, ready for approval, submitted, acknowledged, interview, offer, rejected, withdrawn or archived. Creation cannot select a later state. |
 | BR-APP-003 | A transition records when it happened, who or what reported it and any user-visible note. |
 | BR-APP-004 | A submitted state requires either an explicit user confirmation or a supported provider confirmation; preparing documents alone never means submitted. |
 | BR-APP-005 | Rejected, withdrawn and archived are terminal for the current application; reopening creates an explicit new active phase. |

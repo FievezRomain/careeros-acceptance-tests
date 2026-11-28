@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 const service = new URL('../../services/application-service/', import.meta.url);
 const python = process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python';
 const kind = process.argv[2] ?? 'drafts';
-if (!['drafts', 'approvals'].includes(kind)) throw new Error('Unknown application scenario');
+if (!['drafts', 'approvals', 'tracking'].includes(kind)) throw new Error('Unknown application scenario');
 const scenario = fileURLToPath(new URL('../tests/application-' + kind + '.py', import.meta.url));
 const result = spawnSync(fileURLToPath(new URL(python, service)), [scenario], { stdio: 'inherit' });
 if (result.error) throw result.error;

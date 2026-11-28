@@ -21,6 +21,7 @@
     "test:resume-ats-ui": "node --test tests/resume-ats-ui.acceptance.mjs",
     "test:application-drafts": "node scripts/test-application.mjs",
     "test:application-approvals": "node scripts/test-application.mjs approvals",
+    "test:application-tracking": "node scripts/test-application.mjs tracking",
     "traceability": "node scripts/check-traceability.mjs",
     "coverage:no-new-gaps": "node scripts/check-traceability.mjs --no-new-gaps",
     "coverage:full": "node scripts/check-traceability.mjs --require-full"

@@ -75,6 +75,8 @@ The scenario exercises owned drafts, duplicate confirmation, replay and tenant i
 
 `npm run test:application-tracking` checks manual status changes, corrections, explicit reopening and owned history pagination through the Application HTTP API.
 
+`npm run test:message-drafts` checks owned message previews, immutable revisions, replay and tenant isolation through the Communication HTTP API. Install the locked environment in `services/communication-service` first.
+
 ## Safety
 
 Fixtures are fictitious. Real message and application delivery is disabled. Provider sandboxes require separate configuration and explicit approval.

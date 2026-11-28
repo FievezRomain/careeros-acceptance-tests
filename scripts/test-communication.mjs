@@ -1,0 +1,9 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const service = new URL('../../services/communication-service/', import.meta.url);
+const python = process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python';
+const scenario = fileURLToPath(new URL('../tests/message-drafts.py', import.meta.url));
+const result = spawnSync(fileURLToPath(new URL(python, service)), [scenario], { stdio: 'inherit' });
+if (result.error) throw result.error;
+process.exitCode = result.status ?? 1;

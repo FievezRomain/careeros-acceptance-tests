@@ -71,6 +71,8 @@ severity and snapshot guards in the ATS report.
 Install the locked development environment in `services/application-service` first.
 The scenario exercises owned drafts, duplicate confirmation, replay and tenant isolation.
 
+`npm run test:application-approvals` checks explicit approval, exact Resume references, immutable receipts and tenant boundaries through the Application HTTP API.
+
 ## Safety
 
 Fixtures are fictitious. Real message and application delivery is disabled. Provider sandboxes require separate configuration and explicit approval.

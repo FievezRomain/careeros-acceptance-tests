@@ -118,6 +118,7 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | BR-COM-013 | Provider fees, unavailable channels or provider rejection must not cause a silent loss: the notification remains visible in-app and its external delivery state is shown. |
 | BR-COM-014 | Telegram linking begins only after the person starts the CareerOS bot and confirms a one-time association from their signed-in CareerOS account; the person can revoke the association at any time. |
 | BR-COM-015 | An external notification contains only the minimum information needed to understand the event and a link back to CareerOS; resume content, message bodies and private application notes are not sent in the notification. |
+| BR-COM-016 | The owner can preview the exact text, intended recipients and channel of each immutable message draft version. Editing creates a new version and preserves the earlier preview. Creation and preview leave the message in draft. |
 
 ## Analytics and progress insights
 

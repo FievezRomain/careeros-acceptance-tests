@@ -103,10 +103,10 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 
 | ID | Business rule |
 | --- | --- |
-| BR-COM-001 | CareerOS may prepare a message draft, but the person must preview and approve its content, recipients and channel before external delivery. |
-| BR-COM-002 | Approval applies to one concrete message version and cannot be reused after the content, recipient or attachment changes. |
-| BR-COM-003 | A repeated delivery request for the same approved message must not send a duplicate. |
-| BR-COM-004 | A failed delivery remains distinguishable from a delivered message and tells the person whether retrying is safe. |
+| BR-COM-001 | CareerOS may prepare a message draft. Delivery requires approval of the reviewed text, recipients and channel, followed by explicit confirmation at delivery time. |
+| BR-COM-002 | Approval applies to one concrete message version and cannot be reused after the content, recipient or attachment changes. A revised draft requires approval of the new version. |
+| BR-COM-003 | A repeated delivery request for the same approved message must not create a duplicate. Replaying the same request returns the original receipt. |
+| BR-COM-004 | A failed delivery remains distinguishable from a delivered message. Its receipt explains the reason and whether retrying the same delivery is safe. |
 | BR-COM-005 | A follow-up becomes due from the last meaningful application activity and the person's chosen delay; it is cancelled when the application reaches a terminal state. |
 | BR-COM-006 | A due follow-up creates a draft or reminder, never an unapproved external message. |
 | BR-COM-007 | The person can enable or disable each notification category and delivery channel independently. |

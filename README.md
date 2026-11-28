@@ -77,6 +77,8 @@ The scenario exercises owned drafts, duplicate confirmation, replay and tenant i
 
 `npm run test:message-drafts` checks owned message previews, immutable revisions, replay and tenant isolation through the Communication HTTP API. Install the locked environment in `services/communication-service` first.
 
+`npm run test:message-delivery` checks version-bound approvals, confirmed in-app delivery, replay, failure receipts and inbox ownership through the Communication HTTP API.
+
 ## Safety
 
 Fixtures are fictitious. Real message and application delivery is disabled. Provider sandboxes require separate configuration and explicit approval.

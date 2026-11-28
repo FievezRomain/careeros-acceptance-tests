@@ -67,6 +67,10 @@ requirements for an exact recommendation offer version via the V1-032 HTTP API.
 through both Matching entry points. `npm run test:ats-qualifications` checks the
 severity and snapshot guards in the ATS report.
 
+`npm run test:application-drafts` checks V1-034 through the Application HTTP API.
+Install the locked development environment in `services/application-service` first.
+The scenario exercises owned drafts, duplicate confirmation, replay and tenant isolation.
+
 ## Safety
 
 Fixtures are fictitious. Real message and application delivery is disabled. Provider sandboxes require separate configuration and explicit approval.

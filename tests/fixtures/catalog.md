@@ -90,13 +90,13 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | --- | --- |
 | BR-APP-001 | A person has at most one active application per opportunity group, including across versions of the same offer, unless the person explicitly confirms that a separate application is intended. |
 | BR-APP-002 | An application starts as a draft and follows the states draft, ready for approval, submitted, acknowledged, interview, offer, rejected, withdrawn or archived. Creation cannot select a later state. |
-| BR-APP-003 | A transition records when it happened, who or what reported it and any user-visible note. |
-| BR-APP-004 | A submitted state requires either an explicit user confirmation or a supported provider confirmation; preparing documents alone never means submitted. |
-| BR-APP-005 | Rejected, withdrawn and archived are terminal for the current application; reopening creates an explicit new active phase. |
+| BR-APP-003 | A transition records when it happened, who or what reported it and any user-visible note. Manual history keeps the previous and resulting statuses in recording order. |
+| BR-APP-004 | A submitted state requires either an explicit user confirmation or a supported provider confirmation. Preparing documents alone never means submitted. A manual submission declaration records the reported status. |
+| BR-APP-005 | Rejected, withdrawn and archived are terminal for the current phase. Explicit reopening starts a new draft phase while preserving earlier history. |
 | BR-APP-006 | An interview may contain several stages, dates and contacts without losing the application's overall interview state. |
 | BR-APP-007 | An offer records the date received and the person's decision separately; an offer is not automatically accepted. |
 | BR-APP-008 | A meaningful externally reported status change is shown to the person and can trigger a notification according to their preferences. |
-| BR-APP-009 | A person can correct a wrong status while preserving that a correction occurred. |
+| BR-APP-009 | A person can correct a wrong status while preserving that a correction occurred. A correction to the current status links to its latest manual change and preserves the original report. |
 | BR-APP-010 | The owner must explicitly approve the exact offer version and current, approved resume PDF before the package may be used. The receipt preserves the actor, timestamp and immutable package references. A changed PDF requires a separate approval. Recording an approval does not submit the application. |
 
 ## Messages, follow-ups and notifications

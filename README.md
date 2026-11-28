@@ -73,6 +73,8 @@ The scenario exercises owned drafts, duplicate confirmation, replay and tenant i
 
 `npm run test:application-approvals` checks explicit approval, exact Resume references, immutable receipts and tenant boundaries through the Application HTTP API.
 
+`npm run test:application-tracking` checks manual status changes, corrections, explicit reopening and owned history pagination through the Application HTTP API.
+
 ## Safety
 
 Fixtures are fictitious. Real message and application delivery is disabled. Provider sandboxes require separate configuration and explicit approval.

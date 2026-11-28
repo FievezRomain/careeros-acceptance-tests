@@ -82,6 +82,7 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | BR-ATS-007 | CareerOS never guarantees that a document will pass every recruitment system or lead to an interview. |
 | BR-ATS-008 | A relevance report compares source-quoted requirement terms from the selected, owned offer version with wording in the final resume. It identifies located mentions and terms not located. Unreadable documents, links awaiting verification, and unavailable or changed offer evidence produce an inconclusive result or an explicit unavailable response. |
 | BR-ATS-009 | ATS reports confirmed mandatory qualification shortfalls as errors that can affect eligibility. It uses a Matching evaluation for the exact offer and the confirmed profile snapshot behind the final resume. Missing, optional or stale qualification evidence cannot produce an eligibility error. |
+| BR-ATS-010 | From a resume PDF preview, the owner can run the technical and offer checks for that exact version and see their evidence and limitations. A report for another export or offer is unavailable in the review. Regeneration opens the new version with its own assessment and requires its own approval. |
 
 ## Applications and lifecycle
 

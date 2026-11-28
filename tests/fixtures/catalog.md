@@ -97,6 +97,7 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | BR-APP-007 | An offer records the date received and the person's decision separately; an offer is not automatically accepted. |
 | BR-APP-008 | A meaningful externally reported status change is shown to the person and can trigger a notification according to their preferences. |
 | BR-APP-009 | A person can correct a wrong status while preserving that a correction occurred. |
+| BR-APP-010 | The owner must explicitly approve the exact offer version and current, approved resume PDF before the package may be used. The receipt preserves the actor, timestamp and immutable package references. A changed PDF requires a separate approval. Recording an approval does not submit the application. |
 
 ## Messages, follow-ups and notifications
 

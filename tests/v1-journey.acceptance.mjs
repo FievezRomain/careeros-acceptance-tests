@@ -130,6 +130,51 @@ test('V1-044: a signed-in owner completes the V1 journey across the service APIs
     }
   });
 
+  await stage('BR-PRO-012 resumable Profile match events', async () => {
+    const path = '/v1/internal/profile/match-events';
+    const scope = 'profile:match-events:read';
+    const projector = api(services, issue(accountId, tenantId, [scope]));
+    await anonymous('profile', path, { status: 401 });
+    await owner('profile', path, { status: 403 });
+    await projector('profile', path + '?after=-1', { status: 422 });
+
+    const { data: firstPage, headers } = await projector('profile', path + '?limit=1');
+    assert.equal(headers.get('cache-control'), 'no-store');
+    assert.equal(firstPage.items.length, 1);
+    assert.equal(firstPage.items[0].position, 1);
+    assert.equal(firstPage.nextAfter, 1);
+    assert.deepEqual((await projector('profile', path + '?limit=1')).data, firstPage);
+    const { data: rest } = await projector('profile', path + '?after=' + firstPage.nextAfter);
+    assert.equal(rest.nextAfter, null);
+    const events = [...firstPage.items, ...rest.items];
+    assert.deepEqual(events.map(item => item.position), events.map((_, index) => index + 1));
+    assert.equal(new Set(events.map(item => item.event.eventId)).size, events.length);
+    for (const { event } of events) {
+      assert.equal(event.accountId, accountId);
+      assert.equal(event.tenantId, tenantId);
+      assert.equal(event.eventType, 'profile.match-relevant-change.v1');
+    }
+    assert.ok(events.some(({ event }) => event.criteriaVersionId === criteria.criteriaVersionId));
+
+    const checkpoint = events.at(-1).position;
+    assert.deepEqual((await projector('profile', path + '?after=' + checkpoint)).data,
+      { items: [], nextAfter: null });
+    await owner('profile', profileItems, post({ kind: 'skill', name: 'Synthetic projectable skill' }, 201));
+    const { data: resumed } = await projector('profile', path + '?after=' + checkpoint);
+    assert.deepEqual(resumed.items.map(item => item.position), [checkpoint + 1]);
+    assert.deepEqual(resumed.items[0].event.changedFields, ['skills']);
+
+    const isolatedTenant = randomUUID();
+    const tenantWriter = api(services, issue(accountId, isolatedTenant, ['profile:write']));
+    const tenantProjector = api(services, issue(accountId, isolatedTenant, [scope]));
+    await tenantWriter('profile', profileItems, post({ kind: 'skill', name: 'Synthetic isolated skill' }, 201));
+    const { data: isolated } = await tenantProjector('profile', path);
+    assert.equal(isolated.items.length, 1);
+    assert.equal(isolated.items[0].position, 1);
+    assert.equal(isolated.items[0].event.tenantId, isolatedTenant);
+    assert.notEqual(isolated.items[0].event.eventId, resumed.items[0].event.eventId);
+  });
+
   const job = await stage('manual capture and daily discovery', async () => {
     const manualPayload = {
       title: '  Release Engineer ', employer: ' Synthetic Studio ',

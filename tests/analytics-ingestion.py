@@ -1,6 +1,7 @@
 from io import StringIO
 import logging
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 from uuid import UUID
 
@@ -11,11 +12,13 @@ from careeros_analytics.adapters.http import create_app
 from careeros_analytics.adapters.postgresql.migrations.runner import SqlMigrations
 from careeros_analytics.adapters.postgresql.store import SqlLifecycle
 from careeros_analytics.application.ingestion import Actor, IngestLifecycle
+from careeros_analytics.application.reporting import ReadFunnel
 from careeros_analytics.application.startup import StartAnalytics
 
 PATH = "/v1/internal/lifecycle-events/"
 MATCH = "analytics:recommendations:ingest"
 APPLICATION = "analytics:applications:ingest"
+FUNNEL = "analytics:funnel:read"
 CORRELATION = str(UUID(int=90))
 SYNTHETIC_PRIVATE = "Synthetic private application text"
 
@@ -33,9 +36,9 @@ class Identity:
         scopes = {
             "matching": {MATCH},
             "applications": {APPLICATION},
-            "other": {APPLICATION},
-            "tenant": {APPLICATION},
-            "reader": set(),
+            "other": {APPLICATION, FUNNEL},
+            "tenant": {APPLICATION, FUNNEL},
+            "reader": {FUNNEL},
         }
         return Actor(account_id=UUID(int=account), tenant_id=UUID(int=tenant), scopes=scopes[token])
 
@@ -141,6 +144,7 @@ def open_client(db):
         StartAnalytics(SqlMigrations(db_engine)),
         Identity(),
         db_engine.dispose,
+        reporting=ReadFunnel(SqlLifecycle(db_engine)),
     )
     return TestClient(app)
 
@@ -166,5 +170,151 @@ def main():
     print("PASS BR-ANA-008: out-of-order correction, durable replay and sequence conflict.")
 
 
+def report(client, start="2026-01-01", end="2026-02-01", actor="reader", expected=200):
+    headers = {"X-Correlation-ID": CORRELATION}
+    if actor is not None:
+        headers["Authorization"] = "Bearer " + actor
+    response = client.get("/v1/analytics/funnel", params={"from": start, "to": end}, headers=headers)
+    assert response.status_code == expected, response.text
+    assert response.headers["X-Correlation-ID"] == CORRELATION
+    assert response.headers["Cache-Control"] == "no-store"
+    assert SYNTHETIC_PRIVATE not in response.text
+    result = response.json()
+    if expected == 200:
+        assert set(result) == {"period", "scope", "counts", "conversions"}
+        assert result["period"] == {"from": start, "to": end}
+        assert result["scope"] == "owned_lifecycle_observations"
+        assert set(result["counts"]) == {"detected", "saved", "applied", "interviewed", "offered", "accepted"}
+    else:
+        assert response.headers["content-type"] == "application/problem+json"
+    return result
+
+
+def rate(result, source, target):
+    match = next(
+        item for item in result["conversions"]
+        if item["fromStage"] == source and item["toStage"] == target
+    )
+    assert set(match) == {"fromStage", "toStage", "numerator", "denominator", "rate"}
+    return match["numerator"], match["denominator"], match["rate"]
+
+
+def at(event, timestamp):
+    return {**event, "time": timestamp}
+
+
+def cohorts(client):
+    ratios = (("detected", "saved"), ("saved", "applied"), ("applied", "interviewed"),
+              ("interviewed", "offered"), ("offered", "accepted"))
+    empty = report(client)
+    assert all(value is None for value in empty["counts"].values())
+    assert all(rate(empty, source, target) == (None, None, None) for source, target in ratios)
+    report(client, actor=None, expected=401)
+    report(client, actor="matching", expected=403)
+    report(client, actor="applications", expected=403)
+    report(client, start="2026-01-00", expected=422)
+    report(client, start="0", expected=422)
+    report(client, start="2026-02-01", expected=422)
+    report(client, start="2026-03-01", expected=422)
+
+    detected = recommendation()
+    deliver(client, at(detected, "2026-01-04T09:00:00Z"), "matching")
+    deliver(client, at({**detected, "id": uid(120)}, "2026-02-03T09:00:00Z"), "matching")
+    second = {**detected, "id": uid(121), "data": {
+        **detected["data"], "recommendationId": uid(122), "futureMetadata": SYNTHETIC_PRIVATE,
+    }}
+    deliver(client, at(second, "2026-02-01T00:00:00Z"), "matching")
+    fixtures = [
+        (130, 51, 1, "ready_for_approval", "draft", "2026-01-03T09:00:00Z"),
+        (131, 51, 2, "submitted", "ready_for_approval", "2026-01-05T09:00:00Z"),
+        (132, 51, 3, "interview", "submitted", "2026-01-08T09:00:00Z"),
+        (133, 51, 4, "offer", "interview", "2026-01-11T09:00:00Z"),
+        (134, 51, 5, "archived", "offer", "2026-01-12T09:00:00Z"),
+        (135, 51, 6, "draft", "archived", "2026-02-03T09:00:00Z"),
+        (136, 51, 7, "ready_for_approval", "draft", "2026-02-04T09:00:00Z"),
+        (137, 51, 8, "submitted", "ready_for_approval", "2026-02-05T09:00:00Z"),
+        (138, 51, 9, "interview", "submitted", "2026-02-08T09:00:00Z"),
+        (139, 52, 1, "submitted", "ready_for_approval", "2026-01-07T09:00:00Z"),
+        (140, 52, 2, "offer", "submitted", "2026-01-20T09:00:00Z"),
+        (141, 53, 1, "submitted", "ready_for_approval", "2026-01-09T09:00:00Z"),
+        (142, 53, 2, "interview", "submitted", "2026-02-10T09:00:00Z"),
+    ]
+    for number, application, position, status, previous, timestamp in fixtures:
+        event = transition(number, position, status, applicationId=uid(application),
+                           phase=2 if application == 51 and position >= 6 else 1,
+                           previousStatus=previous)
+        deliver(client, at(event, timestamp), "applications")
+    for number, actor, owner in ((150, "other", {"accountId": uid(6)}),
+                                 (151, "tenant", {"tenantId": uid(8)})):
+        event = transition(number, 1, "submitted", applicationId=uid(54), **owner)
+        deliver(client, at(event, "2026-01-15T09:00:00Z"), actor)
+        foreign = report(client, actor=actor)
+        assert foreign["counts"] == {
+            "detected": None, "saved": None, "applied": 1,
+            "interviewed": 0, "offered": 0, "accepted": None,
+        }
+
+    january = report(client)
+    assert january["counts"] == {
+        "detected": 1, "saved": None, "applied": 3, "interviewed": 1, "offered": 2, "accepted": None,
+    }
+    assert rate(january, "applied", "interviewed") == (1, 3, 1 / 3)
+    assert rate(january, "interviewed", "offered") == (1, 1, 1)
+    assert rate(january, "detected", "saved") == (None, 1, None)
+    assert rate(january, "saved", "applied") == (None, None, None)
+    assert rate(january, "offered", "accepted") == (None, 2, None)
+    for identifier in (uid(5), uid(7), uid(51), uid(130), uid(122)):
+        assert identifier not in str(january)
+
+    february = report(client, "2026-02-01", "2026-03-01")
+    assert february["counts"] == {
+        "detected": 1, "saved": None, "applied": 0, "interviewed": 1, "offered": 0, "accepted": None,
+    }
+    assert rate(february, "applied", "interviewed") == (0, 0, None)
+    assert rate(february, "interviewed", "offered") == (0, 1, 0)
+    print("PASS BR-ANA-001/002/003/004/006/007 and BR-ACC-002: owned cohorts, first milestones and unavailable inputs.")
+
+
+def corrections(client):
+    detection = at(recommendation(), "2026-01-02T09:00:00Z")
+    deliver(client, detection, "matching")
+    original = at(transition(161, 2, "interview"), "2026-01-10T12:00:00Z")
+    superseding = at(transition(162, 3, "acknowledged", previousStatus="interview",
+                               correctsTransitionId=original["id"]), "2026-02-10T12:00:00Z")
+    submission = at(transition(160, 1, "submitted", previousStatus="ready_for_approval"),
+                    "2026-01-03T12:00:00Z")
+    deliver(client, superseding, "applications")
+    deliver(client, submission, "applications")
+    partial = report(client)
+    assert partial["counts"]["detected"] == 1
+    assert all(partial["counts"][stage] is None for stage in ("applied", "interviewed", "offered"))
+    assert rate(partial, "applied", "interviewed") == (None, None, None)
+    deliver(client, original, "applications")
+    adjusted = report(client)
+    assert adjusted["counts"]["applied"] == 1 and adjusted["counts"]["interviewed"] == 0
+    assert rate(adjusted, "applied", "interviewed") == (0, 1, 0)
+    assert deliver(client, original, "applications").headers["Idempotency-Replayed"] == "true"
+
+    restored = at(transition(163, 4, "interview", previousStatus="acknowledged",
+                             correctsTransitionId=superseding["id"]), "2026-03-10T12:00:00Z")
+    deliver(client, restored, "applications")
+    assert report(client)["counts"]["interviewed"] == 1
+    assert rate(report(client), "applied", "interviewed") == (1, 1, 1)
+    assert report(client, "2026-03-01", "2026-04-01")["counts"]["interviewed"] == 0
+    assert deliver(client, superseding, "applications").headers["Idempotency-Replayed"] == "true"
+    print("PASS BR-ANA-002/004/005: late correction chains recalculate the original reporting period.")
+
+
+def run_funnel():
+    with TemporaryDirectory() as directory:
+        for check in (cohorts, corrections):
+            db = URL.create("sqlite", database=str(Path(directory) / f"{check.__name__}.db"))
+            with open_client(db) as client:
+                check(client)
+
+
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["funnel"]:
+        run_funnel()
+    else:
+        main()

@@ -96,6 +96,10 @@ development environment. The scenarios exercise trusted lifecycle ingress,
 data minimization, owner and tenant boundaries, corrections and durable
 replay via the service's HTTP contract.
 
+Run `npm run test:analytics-funnel` with the same Analytics environment
+to exercise date boundaries, tenant isolation, first milestones, conversion
+cohorts and out-of-order corrections through the reporting API.
+
 ## Safety
 
 Fixtures are fictitious. Real message and application delivery is disabled. Provider sandboxes require separate configuration and explicit approval.

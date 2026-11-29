@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -50,6 +51,7 @@ class Identity:
             "notifications:preferences:read",
             "notifications:preferences:write",
             "notifications:delivery:read",
+            "notifications:delivery:write",
             "notifications:recommendations:sync",
             "matching:recommendations:deliver",
         }
@@ -130,7 +132,9 @@ def association(client, clock):
         assert client.post(START, headers=headers("bot"), json={**start_body(1), **invalid}).status_code == 422
     selected = start(client, 1)
     assert len(selected["code"]) == 43
-    assert selected == start(client, 1)
+    replay = client.post(START, headers=headers("bot"), json=start_body(1))
+    assert replay.status_code == 201 and replay.json() == selected
+    assert replay.headers["Idempotency-Replayed"] == "true"
     assert client.post(START, headers=headers("bot"), json=start_body(1, CHAT + 1)).status_code == 409
 
     code = selected["code"]
@@ -242,6 +246,92 @@ def delivery(client, upstream, clock):
     print("PASS BR-COM-008/010/012/014/015/017: digest routing is minimized and checks current consent and link.")
 
 
+def telegram_attempts(client, upstream, clock):
+    assert confirm(client, start(client, 20)["code"]).status_code == 200
+    for index in range(5):
+        upstream["owner"].append(event("owner", 200 + index, 400 + index, when=clock[0]))
+    requests = sync(client)["deliveryRequestIds"]
+    assert len(requests) == 5
+
+    def path(index):
+        return f"{REQUESTS}/{requests[index]}/claims"
+
+    def claim(index, who="owner", expected=200):
+        response = client.post(path(index), headers=headers(who))
+        assert response.status_code == expected, response.text
+        return response.json()
+
+    def report(index, claim_id, result, who="owner", expected=200):
+        response = client.post(f"{path(index)}/{claim_id}/result", headers=headers(who), json=result)
+        assert response.status_code == expected, response.text
+        return response.json()
+
+    def state(index):
+        item = next(row for row in history(client)["items"] if row["deliveryRequestId"] == requests[index])
+        assert item["reason"] == "new_matching_opportunity"
+        assert item["targetPath"] == "/app/jobs/" + uid(400 + index)
+        assert str(CHAT) not in repr(item)
+        return item["telegramState"]
+
+    for who, status in (("other", 404), ("tenant", 404), ("read", 403)):
+        claim(0, who=who, expected=status)
+    with ThreadPoolExecutor(max_workers=2) as relay:
+        overlapping = list(relay.map(claim, (0, 0)))
+    assert sorted(reply["state"] for reply in overlapping) == ["granted", "sending"]
+    first = next(reply for reply in overlapping if reply["state"] == "granted")
+    assert first["attempt"] == 1
+    assert first["request"]["recipientReference"] == str(CHAT)
+    assert claim(0) == {"state": "sending", "retryAt": None}
+    assert state(0) == "sending"
+    retry = {"outcome": "rate_limited", "retryAfterSeconds": 15}
+    for who, status in (("other", 404), ("tenant", 404), ("read", 403)):
+        report(0, first["claimId"], retry, who=who, expected=status)
+    report(0, first["claimId"], {**retry, "retryAfterSeconds": 0}, expected=422)
+    scheduled = report(0, first["claimId"], retry)
+    assert scheduled["state"] == "retry_scheduled" and state(0) == "retry_scheduled"
+    assert claim(0) == scheduled
+    assert report(0, first["claimId"], retry) == scheduled
+
+    clock[0] += timedelta(seconds=15)
+    second = claim(0)
+    assert second["state"] == "granted" and second["attempt"] == 2
+    assert second["claimId"] != first["claimId"]
+    assert report(0, first["claimId"], {"outcome": "failed"}, expected=409)["code"] == (
+        "NOTIFICATION_DELIVERY_RESULT_CONFLICT"
+    )
+    success = {"outcome": "delivered", "providerMessageId": 100}
+    assert report(0, second["claimId"], success) == {"state": "delivered", "retryAt": None}
+    assert claim(0) == report(0, second["claimId"], success)
+    assert state(0) == "delivered"
+
+    failed = claim(1)
+    assert report(1, failed["claimId"], {"outcome": "failed"})["state"] == "failed"
+    assert state(1) == "failed" and claim(1)["state"] == "failed"
+
+    in_flight = claim(2)
+    assert in_flight["state"] == "granted"
+    clock[0] += timedelta(minutes=2)
+    assert claim(2) == {"state": "uncertain", "retryAt": None} and state(2) == "uncertain"
+    assert report(2, in_flight["claimId"], {"outcome": "uncertain"}) == claim(2)
+
+    for number in range(1, 4):
+        attempt = claim(3)
+        assert attempt["state"] == "granted" and attempt["attempt"] == number
+        capped = report(3, attempt["claimId"], retry)
+        clock[0] += timedelta(seconds=15)
+    assert capped == {"state": "failed", "retryAt": None} and claim(3) == capped
+    assert state(3) == "failed"
+
+    wait = claim(4)
+    assert report(4, wait["claimId"], retry)["state"] == "retry_scheduled"
+    assert client.delete(LINK, headers=headers()).status_code == 204
+    clock[0] += timedelta(seconds=15)
+    claim(4, expected=409)
+    assert state(4) == "unavailable"
+    assert [state(index) for index in range(4)] == ["delivered", "failed", "uncertain", "failed"]
+    print("PASS BR-COM-012/013/018 and BR-ACC-002: single claims, safe retries and owned history outcomes.")
+
+
 def main():
     clock = [NOW]
     upstream = {"owner": [], "other": [], "tenant": []}
@@ -274,6 +364,7 @@ def main():
             association(client, clock)
             owned_history(client, upstream, calls)
             delivery(client, upstream, clock)
+            telegram_attempts(client, upstream, clock)
 
 
 if __name__ == "__main__":

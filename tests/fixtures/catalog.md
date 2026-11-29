@@ -121,6 +121,7 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | BR-COM-015 | An external notification and its delivery request carry only the reason and link required to understand the notification. The internal request also provides its delivery identifiers and destination separately from the content. Resume text, message bodies and private application notes stay in CareerOS. |
 | BR-COM-016 | The owner can preview the exact text, intended recipients and channel of each immutable message draft version. Editing creates a new version and preserves the earlier preview. Creation and preview leave the message in draft. |
 | BR-COM-017 | When daily digest is enabled, eligible notifications for the same account and next allowed local digest time share one digest group. Quiet hours still apply. |
+| BR-COM-018 | Each Telegram recommendation request allows one send at a time. Only an explicit rate limit permits another attempt, after its stated delay and a fresh consent, link and timing check. CareerOS allows at most three attempts and shows an uncertain outcome when delivery cannot be confirmed. |
 
 ## Analytics and progress insights
 

@@ -22,7 +22,7 @@ A tagged prose scenario is not sufficient for final coverage. Future feature sto
 
 - domain acceptance: one bounded behavior and its denial paths;
 - cross-service journeys: a rule spanning multiple services;
-- V1 journey: authenticate, build a profile, capture a job, match, generate and assess a resume, approve an application, track progress and observe analytics;
+- V1 journey: run `npm run test:v1-journey` to authenticate, verify a profile, discover and match an opportunity, generate and assess a resume, approve and track an application, deliver an in-app follow-up, and observe analytics;
 - channel adapters: fake delivery by default, provider sandbox only in separately approved jobs.
 
 ## Environment policy

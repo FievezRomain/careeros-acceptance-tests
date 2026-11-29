@@ -91,6 +91,11 @@ Run `npm run test:telegram-workflow` on Linux with Docker to import both
 Telegram exports into n8n and verify private ingress, retry routing, result
 reporting and private code delivery against loopback fixtures.
 
+Run `npm run test:analytics-ingestion` after installing the locked Analytics
+development environment. The scenarios exercise trusted lifecycle ingress,
+data minimization, owner and tenant boundaries, corrections and durable
+replay via the service's HTTP contract.
+
 ## Safety
 
 Fixtures are fictitious. Real message and application delivery is disabled. Provider sandboxes require separate configuration and explicit approval.

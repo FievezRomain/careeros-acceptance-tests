@@ -134,6 +134,7 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | BR-ANA-005 | Correcting an application state corrects future analytics while preserving that the earlier observation existed. |
 | BR-ANA-006 | Analytics never expose resume text, message bodies or another person's data. |
 | BR-ANA-007 | Insights explain their scope and cannot be presented as a hiring probability or employment guarantee. |
+| BR-ANA-008 | Analytics retains one observation per lifecycle fact. Replaying the same fact leaves the record unchanged. A correction is preserved separately, even if it arrives before the original observation. |
 
 ## Generated suggestions and human decisions
 

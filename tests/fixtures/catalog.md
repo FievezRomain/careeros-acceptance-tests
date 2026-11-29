@@ -128,12 +128,12 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | ID | Business rule |
 | --- | --- |
 | BR-ANA-001 | Progress counts use published lifecycle milestones. Detected counts first qualifying recommendations. Applied, interviewed and offered count the corresponding observed application states. Saved and accepted require explicit save and acceptance facts. |
-| BR-ANA-002 | A missing source or unresolved history leaves the affected analytics unavailable. An observed and usable source can report zero when its first milestones fall outside the selected period or when the stage has not been reached. |
-| BR-ANA-003 | Conversion rates state their numerator, denominator and UTC period. An application conversion follows the same applications from a first source milestone to a later first target milestone in the same period. Missing cohort data or a zero denominator makes the rate unavailable. |
+| BR-ANA-002 | A missing source or unresolved history leaves the affected analytics unavailable. An observed and usable source can report zero when its first milestones fall outside the selected period or when the stage has not been reached. The dashboard distinguishes both states, including resume validation while its lifecycle source is unavailable. |
+| BR-ANA-003 | Conversion rates state their numerator, denominator and UTC period. An application conversion follows the same applications from a first source milestone to a later first target milestone in the same period. Missing cohort data or a zero denominator makes the rate unavailable. The dashboard lets the person select inclusive UTC dates for that report. |
 | BR-ANA-004 | One application contributes its first effective occurrence of a lifecycle milestone, even across repeated reports or reopened phases. |
 | BR-ANA-005 | Correcting an application state updates future analytics for the original occurrence period and preserves both the original observation and the correction. |
-| BR-ANA-006 | Analytics never expose resume text, message bodies or another person's data. |
-| BR-ANA-007 | Insights explain their scope and cannot be presented as a hiring probability or employment guarantee. |
+| BR-ANA-006 | Analytics never expose resume text, message bodies or another person's data. The dashboard clears the prior report when the requested scope changes or authorization is denied. |
+| BR-ANA-007 | Insights explain their scope and cannot be presented as a hiring probability or employment guarantee. The dashboard displays the selected period and identifies the figures as recorded activity from the person's own account. |
 | BR-ANA-008 | Analytics retains one observation per lifecycle fact. Replaying the same fact leaves the record unchanged. A correction is preserved separately, even if it arrives before the original observation. |
 
 ## Generated suggestions and human decisions

@@ -104,9 +104,10 @@ def jobs():
         run_discovery=RunDailyDiscovery(repository, sources, sources, identifiers), shutdown=engine.dispose)
 
 
-factory = {'gateway': gateway, 'jobs': jobs}[sys.argv[1]]
-server = uvicorn.Server(uvicorn.Config(factory(), log_level='warning', access_log=False))
-with socket.socket() as listener:
-    listener.bind(('127.0.0.1', 0))
-    print(f'fixture-port={listener.getsockname()[1]}', flush=True)
-    server.run(sockets=[listener])
+if __name__ == '__main__':
+    factory = {'gateway': gateway, 'jobs': jobs}[sys.argv[1]]
+    server = uvicorn.Server(uvicorn.Config(factory(), log_level='warning', access_log=False))
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', 0))
+        print(f'fixture-port={listener.getsockname()[1]}', flush=True)
+        server.run(sockets=[listener])

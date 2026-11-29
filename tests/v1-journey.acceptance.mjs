@@ -1,0 +1,378 @@
+import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
+import test from 'node:test';
+
+import { startJourneyStack } from '../scripts/v1-journey-stack.mjs';
+
+const scopes = [
+  'profile:read', 'profile:write', 'jobs:read', 'jobs:write',
+  'matching:recommendations:read', 'matching:recommendations:write', 'matching:recommendations:deliver',
+  'resume:drafts:generate', 'resume:versions:read', 'resume:versions:write', 'resume:versions:approve',
+  'ats:extractions:read', 'applications:read', 'applications:write', 'applications:approve',
+  'messages:drafts:read', 'messages:drafts:write', 'messages:drafts:approve', 'messages:drafts:deliver',
+  'notifications:history:read', 'notifications:telegram:read', 'notifications:telegram:write',
+  'notifications:preferences:read', 'notifications:preferences:write',
+  'notifications:delivery:read', 'notifications:delivery:write', 'notifications:recommendations:sync',
+  'analytics:funnel:read',
+];
+
+function api(services, token) {
+  return async (service, path, {
+    method = 'GET', body, key = randomUUID(), status = 200,
+    format = 'json', contentType = 'application/json',
+  } = {}) => {
+    const headers = { 'X-Correlation-ID': randomUUID(), 'Idempotency-Key': key };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    if (body !== undefined) headers['Content-Type'] = contentType;
+    const response = await fetch(new URL(path, services[service]), {
+      method, headers, signal: AbortSignal.timeout(20_000), redirect: 'error',
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (response.status !== status) {
+      assert.fail(method + ' ' + service + path + ' expected ' + status +
+        ', got ' + response.status + ': ' + (await response.text()).slice(0, 1000));
+    }
+    const data = status === 204 ? undefined : format === 'bytes'
+      ? Buffer.from(await response.arrayBuffer()) : await response.json();
+    return { data, headers: response.headers };
+  };
+}
+
+function post(body, status = 200, key = randomUUID()) {
+  return { method: 'POST', body, status, key };
+}
+
+const profileItems = '/v1/profile/items';
+const searchCriteria = '/v1/profile/search-criteria';
+const recommendations = '/v1/recommendations';
+const notificationSync = '/v1/internal/recommendation-notifications/sync';
+
+test('V1-044: a signed-in owner completes the V1 journey across the service APIs', { timeout: 480_000 }, async t => {
+  const { issue, services } = await startJourneyStack(t);
+  t.diagnostic('V1 service fixture ready');
+  const accountId = randomUUID();
+  const tenantId = randomUUID();
+  const owner = api(services, issue(accountId, tenantId, scopes));
+  const otherAccount = api(services, issue(randomUUID(), tenantId, scopes));
+  const otherTenant = api(services, issue(accountId, randomUUID(), scopes));
+  const anonymous = api(services);
+  const readOnly = api(services, issue(accountId, tenantId, ['profile:read', 'resume:versions:read']));
+  const automation = api(services, issue(randomUUID(), tenantId, ['discovery:write', 'discovery:run']));
+  const bot = api(services, issue(randomUUID(), tenantId, ['notifications:telegram:bot']));
+
+  async function stage(name, execute) {
+    try {
+      const result = await execute();
+      t.diagnostic(name);
+      return result;
+    } catch (error) {
+      throw new Error(name + ': ' + error.message, { cause: error });
+    }
+  }
+
+  const { fact, snapshot, criteria } = await stage('verified profile and active criteria', async () => {
+    await anonymous('profile', profileItems, { status: 401 });
+    const skill = { kind: 'skill', name: 'Python', level: 'advanced',
+      provenance: { origin: 'resumeImport', sourceId: 'synthetic-resume' } };
+    await readOnly('profile', profileItems, post(skill, 403));
+    const { data: fact } = await owner('profile', profileItems, post(skill, 201));
+    assert.equal(fact.validationStatus, 'unconfirmed');
+    await owner('profile', profileItems + '/' + fact.itemId + '/confirmation', {
+      method: 'PUT',
+    });
+    await owner('profile', profileItems, post({
+      kind: 'skill', name: 'Synthetic unverified marker', level: 'expert',
+      provenance: { origin: 'resumeImport', sourceId: 'synthetic-resume' },
+    }, 201));
+    const { data: snapshot } = await owner('profile', '/v1/profile/snapshots', post(undefined, 201));
+    assert.equal(snapshot.items.find(item => item.itemId === fact.itemId).validationStatus, 'userConfirmed');
+    await otherTenant('profile', '/v1/profile/snapshots/' + snapshot.snapshotId, { status: 404 });
+
+    const { data: active } = await owner('profile', searchCriteria, {
+      method: 'PUT', body: {
+        targetRoles: ['Platform Engineer'], locations: ['Paris'], remotePolicy: 'any',
+        contractTypes: ['CDI'], exclusions: [], minimumScore: 70,
+        schedule: { timezone: 'UTC', windowStart: '08:00', windowEnd: '10:00' },
+      },
+    });
+    assert.equal(active.state, 'active');
+    const { data: paused } = await owner('profile', searchCriteria + '/pause', post(undefined));
+    assert.equal(paused.state, 'paused');
+    const { data: criteria } = await owner('profile', searchCriteria + '/resume', post(undefined));
+    assert.equal(criteria.state, 'active');
+    assert.equal(criteria.searchSignature.signatureId, active.searchSignature.signatureId);
+    return { fact, snapshot, criteria };
+  });
+
+  const job = await stage('manual capture and daily discovery', async () => {
+    const manualPayload = {
+      title: '  Release Engineer ', employer: ' Synthetic Studio ',
+      description: 'Maintain synthetic deployment tools.', rawSource: 'Synthetic advert copied for review.',
+      sourceReference: 'https://jobs.example.invalid/release-engineer',
+    };
+    const captureKey = randomUUID();
+    const { data: manual } = await owner('job', '/v1/jobs/manual', post(manualPayload, 201, captureKey));
+    assert.equal(manual.title, 'Release Engineer');
+    const { data: repeated } = await owner('job', '/v1/jobs/manual', post(manualPayload, 200, captureKey));
+    assert.equal(repeated.opportunityId, manual.opportunityId);
+
+    await automation('job', '/v1/internal/discovery/search-snapshots', post({
+      eventId: randomUUID(), eventType: 'profile.match-relevant-change.v1', schemaVersion: '1.0',
+      occurredAt: new Date().toISOString(), correlationId: randomUUID(), idempotencyKey: randomUUID(),
+      accountId, tenantId, changedFields: ['searchSignature'], criteriaVersionId: criteria.criteriaVersionId,
+      state: criteria.state, schedule: criteria.schedule, searchSignature: criteria.searchSignature,
+    }));
+    const run = (day, key) => automation('job', '/v1/internal/discovery/runs', post({
+      scheduledAt: '2026-01-0' + day + 'T08:30:00Z',
+    }, 200, key));
+    const runKey = randomUUID();
+    assert.equal((await run(1, runKey)).data.created, 3);
+    assert.equal((await run(1, runKey)).data.replayed, true);
+    assert.equal((await run(2, randomUUID())).data.created, 0);
+    const { data: catalog } = await owner('job', '/v1/jobs');
+    assert.equal(catalog.items.length, 4);
+    const full = catalog.items.find(item => item.source.reference ===
+      'https://boards.greenhouse.io/synthetic/jobs/101');
+    assert.equal(full.sourceAccess, 'full_text');
+    assert.equal(full.resumeEligible, true);
+    const unresolved = catalog.items.find(item => item.source.reference ===
+      'https://www.linkedin.com/jobs/view/123456');
+    assert.equal(unresolved.sourceAccess, 'external_to_verify');
+    assert.equal(unresolved.description, null);
+    assert.equal(unresolved.resumeEligible, false);
+    await otherAccount('job', '/v1/jobs/' + full.opportunityId, { status: 404 });
+    return full;
+  });
+
+  const { pins, recommendationEvent } = await stage('owned recommendation and exactly one notification', async () => {
+    const { data: challenge } = await bot('communication', '/v1/internal/telegram-link-challenges',
+      post({ updateId: 1, chatId: 8901234, senderId: 8901234, chatType: 'private' }, 201));
+    const { data: link } = await owner('communication', '/v1/telegram-link/confirm',
+      post({ code: challenge.code, confirmed: true }));
+    assert.equal(link.linked, true);
+    const preferencePath = '/v1/notification-preferences';
+    const { data: preferences } = await owner('communication', preferencePath);
+    assert.equal(preferences.settings.channels.telegram, false);
+    await owner('communication', preferencePath, { method: 'PUT', body: {
+      expectedRevision: preferences.revision, confirmTelegramOptIn: true,
+      settings: { ...preferences.settings, channels: { inApp: true, telegram: true } },
+    } });
+
+    const updates = '/v1/internal/recommendation-updates';
+    const occurredAt = new Date().toISOString();
+    const confirmed = snapshot.items.find(item => item.itemId === fact.itemId);
+    const levels = { beginner: 1, intermediate: 3, advanced: 4, expert: 5 };
+    await owner('matching', updates, post({
+      kind: 'profile', eventId: randomUUID(), occurredAt, revision: 1, contactOnly: false,
+      profile: { accountId, tenantId, snapshotId: snapshot.snapshotId, confirmedFacts: [{
+        factId: confirmed.itemId, key: confirmed.name, level: levels[confirmed.level],
+      }] },
+      criteria: { criteriaVersionId: criteria.criteriaVersionId, threshold: criteria.criteria.minimumScore },
+    }));
+    const offerProjection = {
+      kind: 'opportunity', eventId: randomUUID(), occurredAt, revision: job.version,
+      job: { groupId: job.groupId, title: job.title, status: 'active', opportunity: {
+        accountId, tenantId, versionId: job.opportunityId, sourceAccess: job.sourceAccess,
+        requirements: [{
+          requirementId: randomUUID(), key: 'Python', minimumLevel: 4, mandatory: true,
+          hardEligibility: true, statement: 'Python required.',
+        }],
+      } },
+      source: { jobText: job.description, sourceLanguage: 'en' },
+    };
+    assert.equal((await owner('matching', updates, post(offerProjection))).data.emitted, 1);
+    assert.equal((await owner('matching', updates, post(offerProjection))).data.outcome, 'duplicate');
+    const { data: list } = await owner('matching', recommendations);
+    assert.equal(list.items.length, 1);
+    const [recommendation] = list.items;
+    assert.equal(recommendation.match.findings[0].factId, confirmed.itemId);
+    assert.equal(recommendation.match.findings[0].status, 'satisfied');
+    const pins = {
+      recommendationId: recommendation.recommendationId, evaluationId: recommendation.evaluationId,
+      groupId: recommendation.groupId, opportunityVersionId: recommendation.match.opportunityVersionId,
+      profileSnapshotId: recommendation.match.profileSnapshotId, criteriaVersionId: recommendation.criteriaVersionId,
+    };
+    assert.equal(pins.profileSnapshotId, snapshot.snapshotId);
+    assert.equal(pins.opportunityVersionId, job.opportunityId);
+    assert.equal(pins.criteriaVersionId, criteria.criteriaVersionId);
+    assert.deepEqual((await otherTenant('matching', recommendations)).data.items, []);
+
+    const { data: events } = await owner('matching', '/v1/internal/recommendation-events');
+    assert.equal(events.items.length, 1);
+    const [recommendationEvent] = events.items;
+    assert.equal(recommendationEvent.data.recommendationId, pins.recommendationId);
+    const { data: sync } = await owner('communication', notificationSync, post(undefined));
+    assert.equal(sync.notificationsCreated, 1);
+    assert.equal(sync.deliveryRequestIds.length, 1);
+    assert.equal((await owner('communication', notificationSync, post(undefined))).data.notificationsCreated, 0);
+    const claimPath = '/v1/internal/notification-delivery-requests/' + sync.deliveryRequestIds[0] + '/claims';
+    const { data: claim } = await owner('communication', claimPath, post(undefined));
+    const { data: receipt } = await owner('communication', claimPath + '/' + claim.claimId + '/result',
+      post({ outcome: 'delivered', providerMessageId: 100 }));
+    assert.equal(receipt.state, 'delivered');
+    const { data: history } = await owner('communication', '/v1/notifications');
+    assert.equal(history.items.length, 1);
+    assert.equal(history.items[0].targetPath, '/app/jobs/' + job.opportunityId);
+    assert.equal(history.items[0].telegramState, 'delivered');
+    assert.deepEqual((await otherAccount('communication', '/v1/notifications')).data.items, []);
+    return { pins, recommendationEvent };
+  });
+
+  const { version, pdfSha256 } = await stage('generate an evidence-backed CV and check it with ATS', async () => {
+    const key = randomUUID();
+    const { data: version } = await owner('resume', '/v1/recommendation-resumes', post(pins, 201, key));
+    assert.deepEqual(version.recommendation.pins, pins);
+    assert.deepEqual(version.recommendation.facts.map(entry => entry.sourceFactId), [fact.itemId]);
+    const { data: replay } = await owner('resume', '/v1/recommendation-resumes', post(pins, 200, key));
+    assert.deepEqual(replay, version);
+
+    const root = '/v1/resumes/' + version.resumeId + '/versions/' + version.version;
+    const { data: review } = await owner('resume', root + '/review');
+    assert.equal(review.eligibleForPackage, false);
+    await otherTenant('resume', root + '/review', { status: 404 });
+    const { data: pdf } = await owner('resume', root + '/artifacts/pdf', { format: 'bytes' });
+    const { data: docx } = await owner('resume', root + '/artifacts/docx', { format: 'bytes' });
+    assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+    assert.equal(docx.subarray(0, 4).toString('hex'), '504b0304');
+    const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+    const pdfSha256 = digest(pdf);
+    assert.equal(version.artifacts.find(artifact => artifact.format === 'pdf').sha256, pdfSha256);
+    assert.equal(version.artifacts.find(artifact => artifact.format === 'docx').sha256, digest(docx));
+
+    const atsPdf = root + '/artifacts/pdf';
+    const { data: extraction } = await owner('ats', atsPdf + '/extraction');
+    assert.equal(extraction.artifactSha256, pdfSha256);
+    assert.match(extraction.text, /Python/);
+    assert.doesNotMatch(extraction.text, /Synthetic unverified marker/);
+    const { data: docxExtraction } = await owner('ats', root + '/artifacts/docx/extraction');
+    assert.equal(docxExtraction.artifactSha256, digest(docx));
+    const normalizedText = text => text.trim().replace(/\s+/g, ' ');
+    assert.equal(normalizedText(docxExtraction.text), normalizedText(extraction.text));
+    const { data: structure } = await owner('ats', atsPdf + '/structure');
+    assert.equal(structure.artifactSha256, pdfSha256);
+    assert.ok(structure.technicalScore >= 0 && structure.technicalScore <= 100);
+    const selection = new URLSearchParams({
+      opportunityGroupId: job.groupId, opportunityVersionId: job.opportunityId,
+    });
+    const { data: relevance } = await owner('ats', atsPdf + '/relevance?' + selection);
+    assert.equal(relevance.status, 'evaluated');
+    assert.equal(relevance.artifactSha256, pdfSha256);
+    assert.equal(relevance.opportunityVersionId, job.opportunityId);
+    assert.ok(relevance.findings.some(finding => finding.requirement.description === 'Python' &&
+      finding.status === 'mentioned'));
+    await otherAccount('ats', atsPdf + '/structure', { status: 404 });
+
+    await readOnly('resume', root + '/approval', post({ approved: true, pdfSha256 }, 403));
+    const { data: approvedReview } = await owner('resume', root + '/approval',
+      post({ approved: true, pdfSha256 }));
+    assert.equal(approvedReview.eligibleForPackage, true);
+    return { version, pdfSha256 };
+  });
+
+  const { applicationId, submitted, interview } = await stage('approve and track the exact application', async () => {
+    const { data: draft, headers } = await owner('application', '/v1/applications',
+      post({ opportunityVersionId: pins.opportunityVersionId }, 201));
+    const applicationId = draft.applicationId;
+    const path = headers.get('Location');
+    assert.equal(path, '/v1/applications/' + applicationId);
+    assert.equal(draft.status, 'draft');
+    const packagePins = {
+      opportunityVersionId: pins.opportunityVersionId, resumeId: version.resumeId,
+      resumeVersion: version.version, pdfSha256,
+    };
+    const approvalCommand = { approved: true, package: packagePins };
+    await owner('application', path + '/approvals', post({ ...approvalCommand, approved: false }, 422));
+    const approvalKey = randomUUID();
+    const { data: approval } = await owner('application', path + '/approvals', post(approvalCommand, 201, approvalKey));
+    assert.deepEqual(approval.package, packagePins);
+    assert.equal(approval.approvedBy, accountId);
+    const approvalReplay = await owner('application', path + '/approvals', post(approvalCommand, 201, approvalKey));
+    assert.equal(approvalReplay.headers.get('Idempotency-Replayed'), 'true');
+    assert.deepEqual(approvalReplay.data, approval);
+    assert.equal((await owner('application', path)).data.status, 'ready_for_approval');
+    await otherTenant('application', path, { status: 404 });
+    await otherAccount('application', path + '/history', { status: 404 });
+
+    const submittedCommand = { kind: 'transition', status: 'submitted', confirmSubmitted: true,
+      note: 'Synthetic private application note.' };
+    await owner('application', path + '/transitions',
+      post({ ...submittedCommand, confirmSubmitted: false }, 409));
+    assert.equal((await owner('application', path)).data.status, 'ready_for_approval');
+    const { data: submitted } = await owner('application', path + '/transitions', post(submittedCommand, 201));
+    assert.equal(submitted.submissionConfirmed, true);
+    assert.equal(submitted.source, 'manual');
+    assert.equal(submitted.reportedBy, accountId);
+
+    const message = {
+      channel: 'in_app', recipients: [{ reference: accountId, displayName: 'Synthetic owner' }],
+      body: 'Review the follow-up for the ' + job.title + ' application ' + applicationId + '.',
+    };
+    const { data: messageDraft } = await owner('communication', '/v1/message-drafts', post({ message }, 201));
+    const messageVersion = '/v1/message-drafts/' + messageDraft.draftId + '/versions/' + messageDraft.version;
+    await owner('communication', messageVersion + '/deliveries',
+      post({ approvalId: randomUUID(), confirmed: true }, 409));
+    const { data: messageApproval } = await owner('communication', messageVersion + '/approval',
+      post({ approved: true, contentSha256: messageDraft.contentSha256 }, 201));
+    const delivery = { approvalId: messageApproval.approvalId, confirmed: true };
+    await owner('communication', messageVersion + '/deliveries',
+      post({ ...delivery, confirmed: false }, 422));
+    const deliveryKey = randomUUID();
+    const { data: receipt } = await owner('communication', messageVersion + '/deliveries',
+      post(delivery, 201, deliveryKey));
+    assert.equal(receipt.outcome.status, 'delivered');
+    const deliveryReplay = await owner('communication', messageVersion + '/deliveries',
+      post(delivery, 201, deliveryKey));
+    assert.deepEqual(deliveryReplay.data, receipt);
+    assert.equal(deliveryReplay.headers.get('Idempotency-Replayed'), 'true');
+    const inbox = '/v1/in-app-messages/' + receipt.outcome.inAppMessageId;
+    assert.deepEqual((await owner('communication', inbox)).data.message, messageDraft.message);
+    await otherAccount('communication', inbox, { status: 404 });
+
+    const { data: interview } = await owner('application', path + '/transitions',
+      post({ kind: 'transition', status: 'interview' }, 201));
+    const { data: history } = await owner('application', path + '/history');
+    const statuses = [...history.items].sort((a, b) => a.position - b.position).map(item => item.status);
+    assert.deepEqual(statuses, ['submitted', 'interview']);
+    return { applicationId, submitted, interview };
+  });
+
+  await stage('observe the private funnel through Analytics', async () => {
+    const matchingPublisher = api(services, issue(accountId, tenantId, ['analytics:recommendations:ingest']));
+    const applicationPublisher = api(services, issue(accountId, tenantId, ['analytics:applications:ingest']));
+    const ingest = (publisher, event) => publisher('analytics', '/v1/internal/lifecycle-events/' + event.id, {
+      method: 'PUT', body: event, status: 204, contentType: 'application/cloudevents+json',
+    });
+    await ingest(matchingPublisher, recommendationEvent);
+    assert.equal((await ingest(matchingPublisher, recommendationEvent)).headers.get('Idempotency-Replayed'), 'true');
+    for (const transition of [submitted, interview]) {
+      await ingest(applicationPublisher, {
+        specversion: '1.0', id: transition.transitionId,
+        source: 'urn:careeros:application-service', type: 'com.careeros.application.status-recorded.v1',
+        time: transition.reportedAt, correlationid: transition.correlationId, datacontenttype: 'application/json',
+        data: { accountId, tenantId, applicationId, position: transition.position, phase: transition.phase,
+          previousStatus: transition.previousStatus, status: transition.status },
+      });
+    }
+    const dates = [recommendationEvent.time, submitted.reportedAt, interview.reportedAt]
+      .map(value => new Date(value).toISOString().slice(0, 10)).sort();
+    const nextDay = new Date(dates.at(-1) + 'T00:00:00.000Z');
+    nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+    const period = new URLSearchParams({ from: dates[0], to: nextDay.toISOString().slice(0, 10) });
+    const funnel = '/v1/analytics/funnel?' + period;
+    const { data: report } = await owner('analytics', funnel);
+    assert.equal(report.scope, 'owned_lifecycle_observations');
+    assert.deepEqual(report.counts, {
+      detected: 1, saved: null, applied: 1, interviewed: 1, offered: 0, accepted: null,
+    });
+    assert.deepEqual(report.conversions.find(item => item.fromStage === 'applied'), {
+      fromStage: 'applied', toStage: 'interviewed', numerator: 1, denominator: 1, rate: 1,
+    });
+    for (const privateValue of [accountId, tenantId, applicationId, pdfSha256, submitted.note]) {
+      assert.ok(!JSON.stringify(report).includes(privateValue));
+    }
+    for (const foreign of [otherAccount, otherTenant]) {
+      const { data: empty } = await foreign('analytics', funnel);
+      assert.ok(Object.values(empty.counts).every(count => count === null));
+    }
+  });
+});

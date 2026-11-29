@@ -111,3 +111,27 @@ Fixtures are fictitious. Real message and application delivery is disabled. Prov
 ## License
 
 Apache-2.0.
+
+## Run the V1 journey
+
+From the workspace root, initialize the Acceptance and V1 service submodules
+and install each service's locked Python environment.
+
+```sh
+git submodule update --init acceptance-tests services/profile-service services/job-service services/matching-service services/resume-service services/ats-service services/application-service services/communication-service services/analytics-service services/ai-gateway
+for service in profile-service job-service matching-service resume-service ats-service application-service communication-service analytics-service ai-gateway; do
+  uv sync --project "services/$service" --locked --all-groups
+done
+npm --prefix acceptance-tests run test:v1-journey
+```
+
+The runner uses Node.js 22 or newer and disposable loopback services. It creates
+an RSA signing key and a synthetic account for each run, gives each persistence
+adapter its own temporary SQLite database, and uses in-memory artifact storage.
+The resume renderer and ATS parsers run on the generated PDF and DOCX.
+
+The test passes identifiers and data returned by the service APIs across the
+journey. It relays the search, matching and lifecycle contracts directly, using
+synthetic providers and a simulated Telegram receipt. The dedicated workflow
+tests exercise n8n follow-up and Telegram orchestration. The workspace runs
+the V1 journey in the `v1-journey` CI job.

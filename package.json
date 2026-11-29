@@ -28,6 +28,7 @@
     "test:notification-preferences": "node scripts/test-communication.mjs notifications",
     "test:message-delivery": "node scripts/test-communication.mjs delivery",
     "test:application-follow-up": "node tests/application-follow-up.mjs",
+    "test:telegram-workflow": "node tests/telegram-workflow.mjs",
     "traceability": "node scripts/check-traceability.mjs",
     "coverage:no-new-gaps": "node scripts/check-traceability.mjs --no-new-gaps",
     "coverage:full": "node scripts/check-traceability.mjs --require-full"

@@ -79,13 +79,17 @@ The scenario exercises owned drafts, duplicate confirmation, replay and tenant i
 
 `npm run test:message-drafts` checks owned message previews, immutable revisions, replay and tenant isolation through the Communication HTTP API. Install the locked environment in `services/communication-service` first.
 
-`npm run test:notification-channel` exercises the owned recommendation relay, notification history, Telegram association and the delivery request through the Communication API with a synthetic Matching outbox and a fixed clock.
+`npm run test:notification-channel` exercises the owned recommendation relay, notification history, Telegram association, delivery claims, safe retries and recorded outcomes through the Communication API with a synthetic Matching outbox and a fixed clock.
 
 `npm run test:notification-preferences` exercises notification preferences and planning through the Communication HTTP API with a fixed clock. It covers consent, opt-out, scoped grouping, quiet hours and the daily digest boundary.
 
 `npm run test:message-delivery` checks version-bound approvals, confirmed in-app delivery, replay, failure receipts and inbox ownership through the Communication HTTP API.
 
 `npm run test:application-follow-up` imports the workspace's V1-039 workflow into an isolated n8n container and exercises its authenticated webhook with synthetic downstream services. Run it from the workspace submodule on Linux with Docker available.
+
+Run `npm run test:telegram-workflow` on Linux with Docker to import both
+Telegram exports into n8n and verify private ingress, retry routing, result
+reporting and private code delivery against loopback fixtures.
 
 ## Safety
 

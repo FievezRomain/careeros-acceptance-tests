@@ -20,3 +20,12 @@ Feature: Consume recommendations for owned notification history and routing
     When two recommendations become due after the quiet window
     Then the trusted consumer sees one minimized delivery request
     And disabling Telegram or revoking the link prevents dispatch without deleting history
+
+  @BR-ACC-002 @BR-COM-012 @BR-COM-013 @BR-COM-018
+  Scenario: A recommendation permits one claim and preserves its recorded outcome in-app
+    Given an opted-in person with a verified Telegram chat has due recommendations
+    When the relay claims each request and reports successful, failed, ambiguous and rate-limited attempts
+    Then no other account or overlapping relay attempt receives a send grant
+    And a retry is allowed only after the reported limit while consent and association are still active
+    And three rate-limited attempts stop further sends
+    And the result stays visible with the original reason and CareerOS link

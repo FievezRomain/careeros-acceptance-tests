@@ -125,6 +125,7 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | BR-COM-016 | The owner can preview the exact text, intended recipients and channel of each immutable message draft version. Editing creates a new version and preserves the earlier preview. Creation and preview leave the message in draft. |
 | BR-COM-017 | When daily digest is enabled, eligible notifications for the same account and next allowed local digest time share one digest group. Quiet hours still apply. |
 | BR-COM-018 | Each Telegram recommendation request allows one send at a time. Only an explicit rate limit permits another attempt, after its stated delay and a fresh consent, link and timing check. CareerOS allows at most three attempts and shows an uncertain outcome when delivery cannot be confirmed. |
+| BR-COM-019 | A signed-in person can retrieve all retained message draft versions and their approval and delivery receipts in their own account and tenant. |
 
 ## Analytics and progress insights
 

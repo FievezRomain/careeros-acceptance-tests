@@ -449,6 +449,54 @@ test('V1-044: a signed-in owner completes the V1 journey across the service APIs
     assert.deepEqual((await owner('communication', inbox)).data.message, messageDraft.message);
     await otherAccount('communication', inbox, { status: 404 });
 
+    await stage('BR-COM-019 owned message export', async () => {
+      const endpoint = '/v1/message-drafts/export';
+      await anonymous('communication', endpoint, { status: 401 });
+      await automation('communication', endpoint, { status: 403 });
+      await owner('communication', endpoint + '?afterVersion=1', { status: 400 });
+      const { data: revised } = await owner('communication',
+        '/v1/message-drafts/' + messageDraft.draftId + '/versions',
+        post({ baseVersion: messageDraft.version, message: { ...message, body: 'Synthetic revision' } }, 201));
+      const create = (client, body) => client('communication', '/v1/message-drafts',
+        post({ message: { ...message, body } }, 201));
+      const { data: separate } = await create(owner, 'Synthetic separate draft');
+      const reader = api(services, issue(accountId, tenantId, ['messages:drafts:read']));
+      const expected = new Map([messageDraft, revised, separate].map(preview => [
+        preview.draftId + ':' + preview.version,
+        {
+          preview,
+          approval: preview === messageDraft ? messageApproval : null,
+          delivery: preview === messageDraft ? receipt : null,
+        },
+      ]));
+      const query = new URLSearchParams({ limit: '1' });
+      for (let index = 0; index < 3; index++) {
+        const { data: page, headers: exportHeaders } = await reader('communication', endpoint + '?' + query);
+        assert.equal(exportHeaders.get('cache-control'), 'no-store');
+        assert.equal(page.items.length, 1);
+        const [item] = page.items;
+        const key = item.preview.draftId + ':' + item.preview.version;
+        assert.deepEqual(item, expected.get(key));
+        expected.delete(key);
+        if (index === 2) {
+          assert.equal(page.nextAfter, null);
+        } else {
+          assert.deepEqual(page.nextAfter, { draftId: item.preview.draftId, version: item.preview.version });
+          query.set('afterDraftId', page.nextAfter.draftId);
+          query.set('afterVersion', String(page.nextAfter.version));
+        }
+      }
+      assert.equal(expected.size, 0);
+      for (const [foreign, label] of [[otherAccount, 'Other account'], [otherTenant, 'Other tenant']]) {
+        const { data: preview } = await create(foreign, label);
+        const { data } = await foreign('communication', endpoint);
+        assert.deepEqual(data, { items: [{ preview, approval: null, delivery: null }], nextAfter: null });
+        const { data: error } = await reader('communication', endpoint +
+          '?afterDraftId=' + preview.draftId + '&afterVersion=' + preview.version, { status: 400 });
+        assert.equal(error.code, 'INVALID_MESSAGE_EXPORT_CURSOR');
+      }
+    });
+
     const { data: interview } = await owner('application', path + '/transitions',
       post({ kind: 'transition', status: 'interview' }, 201));
     const { data: history } = await owner('application', path + '/history');

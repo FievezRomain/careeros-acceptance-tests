@@ -8,6 +8,7 @@ const scenarios = {
   drafts: 'message-drafts.py',
   delivery: 'approved-message-delivery.py',
   notifications: 'notification-preferences.py',
+  channel: 'notification-channel.py',
 };
 if (!Object.hasOwn(scenarios, kind)) throw new Error('Unknown communication scenario');
 const scenario = fileURLToPath(new URL('../tests/' + scenarios[kind], import.meta.url));

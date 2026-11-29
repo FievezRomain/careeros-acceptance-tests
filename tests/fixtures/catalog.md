@@ -27,6 +27,7 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | BR-PRO-009 | Role, skill, experience, location, work-preference and search-criteria changes request rematching, while contact-only and presentation-only changes do not. |
 | BR-PRO-010 | Opportunity retrieval receives only a minimum provider-neutral search signature and may be shared only for exactly equivalent normalized search dimensions; individual criteria are never averaged or weakened. |
 | BR-PRO-011 | A signed-in person can download their current profile facts, retained snapshots and search criteria history. The download is restricted to their account and tenant and excludes operational records. |
+| BR-PRO-012 | A projector authorized for an account and tenant can resume reading committed match-relevant Profile changes from its last processed position. Each position stays stable on replay. |
 
 ## Job opportunities
 

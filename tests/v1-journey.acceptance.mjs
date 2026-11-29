@@ -295,6 +295,65 @@ test('V1-044: a signed-in owner completes the V1 journey across the service APIs
     return { version, pdfSha256 };
   });
 
+  await stage('BR-RES-011 owned resume export', async () => {
+    const path = '/v1/resumes/export';
+    await anonymous('resume', path, { status: 401 });
+    await automation('resume', path, { status: 403 });
+    await owner('resume', path + '?afterVersion=1', { status: 422 });
+    await owner('resume', path + '?afterResumeId=' + version.resumeId, { status: 422 });
+
+    const secondary = randomUUID();
+    const register = (client, resumeId) => client('resume', '/v1/resumes/' + resumeId + '/versions',
+      post({
+        profileSnapshotId: snapshot.snapshotId,
+        artifacts: [{ format: 'pdf', objectKey: randomUUID(), sha256: 'b'.repeat(64), byteSize: 19 }],
+      }, 201));
+    await register(owner, secondary);
+    await register(owner, secondary);
+    await register(otherAccount, version.resumeId);
+    await register(otherTenant, version.resumeId);
+
+    const records = [];
+    const query = new URLSearchParams({ limit: '1' });
+    for (let index = 0; index < 3; index++) {
+      const { data: page, headers } = await readOnly('resume', path + '?' + query);
+      assert.equal(headers.get('cache-control'), 'no-store');
+      assert.equal(page.items.length, 1);
+      records.push(page.items[0]);
+      const cursor = page.nextAfter;
+      if (index === 2) {
+        assert.equal(cursor, null);
+      } else {
+        assert.deepEqual(cursor, { resumeId: page.items[0].resumeId, version: page.items[0].version });
+        query.set('afterResumeId', cursor.resumeId);
+        query.set('afterVersion', String(cursor.version));
+      }
+    }
+    assert.deepEqual(records.filter(item => item.resumeId === secondary).map(item => item.version), [1, 2]);
+    const exported = records.find(item => item.resumeId === version.resumeId);
+    assert.equal(exported.profileSnapshotId, snapshot.snapshotId);
+    assert.equal(exported.opportunityVersionId, version.opportunityVersionId);
+    assert.deepEqual(exported.recommendation, version.recommendation);
+    assert.equal(exported.approval.pdfSha256, pdfSha256);
+    assert.deepEqual(exported.artifacts.map(item => item.format).sort(), ['docx', 'pdf']);
+    for (const artifact of exported.artifacts) {
+      assert.deepEqual(Object.keys(artifact).sort(), ['byteSize', 'downloadPath', 'format', 'sha256']);
+      const { data: bytes } = await readOnly('resume', artifact.downloadPath, { format: 'bytes' });
+      assert.equal(bytes.length, artifact.byteSize);
+      assert.equal(createHash('sha256').update(bytes).digest('hex'), artifact.sha256);
+      for (const foreign of [otherAccount, otherTenant]) {
+        await foreign('resume', artifact.downloadPath, { status: 404 });
+      }
+    }
+    for (const foreign of [otherAccount, otherTenant]) {
+      const { data } = await foreign('resume', path);
+      assert.equal(data.items.length, 1);
+      assert.equal(data.items[0].resumeId, version.resumeId);
+      assert.equal(data.items[0].approval, null);
+      assert.equal(data.items[0].artifacts[0].sha256, 'b'.repeat(64));
+    }
+  });
+
   const { applicationId, submitted, interview } = await stage('approve and track the exact application', async () => {
     const { data: draft, headers } = await owner('application', '/v1/applications',
       post({ opportunityVersionId: pins.opportunityVersionId }, 201));

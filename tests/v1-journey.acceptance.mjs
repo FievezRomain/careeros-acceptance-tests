@@ -104,6 +104,32 @@ test('V1-044: a signed-in owner completes the V1 journey across the service APIs
     return { fact, snapshot, criteria };
   });
 
+  await stage('BR-PRO-011 owned profile export', async () => {
+    const exportPath = '/v1/profile/export';
+    const skill = name => ({ kind: 'skill', name });
+    await anonymous('profile', exportPath, { status: 401 });
+    await automation('profile', exportPath, { status: 403 });
+
+    const { data: foreignFact } = await otherAccount('profile', profileItems, post(skill('Other account fixture'), 201));
+    const { data: foreignTenantFact } = await otherTenant('profile', profileItems, post(skill('Other tenant fixture'), 201));
+
+    const { data: exported, headers } = await readOnly('profile', exportPath);
+    assert.equal(headers.get('cache-control'), 'no-store');
+    assert.equal(headers.get('content-disposition'), 'attachment; filename="careeros-profile.json"');
+    assert.deepEqual(Object.keys(exported).sort(), ['items', 'searchCriteriaVersions', 'snapshots']);
+    assert.deepEqual(exported.items, (await owner('profile', profileItems)).data.items);
+    assert.deepEqual(exported.snapshots, [snapshot]);
+    assert.deepEqual(exported.searchCriteriaVersions.map(version => version.version), [1, 2, 3]);
+    assert.deepEqual(exported.searchCriteriaVersions.map(version => version.state), ['active', 'paused', 'active']);
+    const { searchSignature, ...criteriaWithoutSignature } = criteria;
+    assert.ok(searchSignature.signatureId);
+    assert.deepEqual(exported.searchCriteriaVersions.at(-1), criteriaWithoutSignature);
+    for (const [foreign, ownFact] of [[otherAccount, foreignFact], [otherTenant, foreignTenantFact]]) {
+      const { data } = await foreign('profile', exportPath);
+      assert.deepEqual(data, { items: [ownFact], snapshots: [], searchCriteriaVersions: [] });
+    }
+  });
+
   const job = await stage('manual capture and daily discovery', async () => {
     const manualPayload = {
       title: '  Release Engineer ', employer: ' Synthetic Studio ',

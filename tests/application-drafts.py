@@ -100,6 +100,27 @@ def accept(client, job_calls):
         own_draft = client.post(PATH, headers=headers(subject, 1), json=first)
         assert own_draft.status_code == 201 and own_draft.headers["Location"] != location
 
+    listing = client.get(PATH, headers=headers("owner", 6), params={"pageSize": 1})
+    assert listing.status_code == 200, listing.text
+    newest = separate.json()["applicationId"]
+    assert listing.json() == {"items": [separate.json()], "page": {"nextCursor": newest}}
+    older = client.get(PATH, headers=headers("owner", 7), params={"pageSize": 1, "cursor": newest})
+    assert older.json() == {"items": [item], "page": {"nextCursor": None}}
+    filtered = client.get(PATH, headers=headers("owner", 8), params={"opportunityVersionId": uid(20)})
+    assert filtered.json() == {"items": [item], "page": {"nextCursor": None}}
+    for subject in ("other", "tenant"):
+        own_page = client.get(PATH, headers=headers(subject, 9))
+        assert own_page.status_code == 200 and len(own_page.json()["items"]) == 1
+        assert own_page.json()["items"][0]["applicationId"] not in {newest, item["applicationId"]}
+        cursor = client.get(PATH, headers=headers(subject, 10), params={"cursor": newest})
+        assert cursor.status_code == 400 and cursor.json()["code"] == "INVALID_APPLICATION_CURSOR"
+    other_offer = client.get(
+        PATH, headers=headers("owner", 11), params={"cursor": newest, "opportunityVersionId": uid(20)}
+    )
+    assert other_offer.status_code == 400
+    assert client.get(PATH).status_code == 401
+    print("PASS BR-APP-011 and BR-ACC-002: scoped ordering, cursor ownership and exact offer filtering.")
+
     for version in (22, 999):
         denied = client.post(PATH, headers=headers("owner", 5), json={"opportunityVersionId": uid(version)})
         assert denied.status_code == 404 and denied.json()["code"] == "NOT_FOUND"

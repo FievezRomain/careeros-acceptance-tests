@@ -19,6 +19,7 @@
     "test:ats-relevance": "node scripts/test-ats.mjs relevance",
     "test:ats-qualifications": "node scripts/test-ats.mjs qualifications",
     "test:resume-ats-ui": "node --test tests/resume-ats-ui.acceptance.mjs",
+    "test:application-pipeline": "node --test tests/application-pipeline.acceptance.mjs",
     "test:application-drafts": "node scripts/test-application.mjs",
     "test:application-approvals": "node scripts/test-application.mjs approvals",
     "test:application-tracking": "node scripts/test-application.mjs tracking",

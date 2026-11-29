@@ -71,6 +71,8 @@ severity and snapshot guards in the ATS report.
 Install the locked development environment in `services/application-service` first.
 The scenario exercises owned drafts, duplicate confirmation, replay and tenant isolation.
 
+`npm run test:application-pipeline` uses the protected web routes with synthetic API responses to exercise the owned pipeline, exact package approval, manual status and auditable correction. Run `npm ci` in `apps/web` first.
+
 `npm run test:application-approvals` checks explicit approval, exact Resume references, immutable receipts and tenant boundaries through the Application HTTP API.
 
 `npm run test:application-tracking` checks manual status changes, corrections, explicit reopening and owned history pagination through the Application HTTP API.

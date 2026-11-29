@@ -69,6 +69,7 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | BR-RES-008 | A resume retains an immutable, ordered history of registered versions. Each version records its profile snapshot, optional opportunity version and artifact metadata. Retrying the same registration returns the original version. |
 | BR-RES-009 | Exporting a grounded resume produces a text-extractable PDF and DOCX with the same content, registered together on one immutable version. The owner can download either artifact from that version. |
 | BR-RES-010 | Creating a resume from a recommendation pins its evaluation, opportunity, profile and criteria versions. The draft traces selected facts to source-stated requirements and flags missing facts for confirmation. An explicit approval applies to the reviewed version, and package eligibility also requires current facts. |
+| BR-RES-011 | A signed-in person can enumerate their retained resume versions, provenance and approval receipts in their account and tenant and download available PDF and DOCX files from those versions. |
 
 ## ATS assessment
 

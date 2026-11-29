@@ -184,7 +184,7 @@ def resume(env):
     from careeros_resume.application.drafts import GenerateDraft
     from careeros_resume.application.exports import ResumeExports
     from careeros_resume.application.recommendations import RecommendationResumes
-    from careeros_resume.application.versions import RegistrationConflict, StartResume, Versions
+    from careeros_resume.application.versions import NotFound, RegistrationConflict, StartResume, Versions
 
     class Storage:
         def __init__(self):
@@ -196,7 +196,10 @@ def resume(env):
                 raise RegistrationConflict
 
         def read(self, scope, artifact):
-            return self.contents[scope, artifact.object_key][0]
+            try:
+                return self.contents[scope, artifact.object_key][0]
+            except KeyError:
+                raise NotFound from None
 
     engine = env.engine()
     urls = env.services

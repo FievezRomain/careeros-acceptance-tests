@@ -100,6 +100,10 @@ Run `npm run test:analytics-funnel` with the same Analytics environment
 to exercise date boundaries, tenant isolation, first milestones, conversion
 cohorts and out-of-order corrections through the reporting API.
 
+Run `npm run test:analytics-dashboard` after installing the Web dependencies.
+It exercises the protected dashboard, UTC period selection, observed counts
+and cohorts, authorization denial and stale requests with synthetic data.
+
 ## Safety
 
 Fixtures are fictitious. Real message and application delivery is disabled. Provider sandboxes require separate configuration and explicit approval.

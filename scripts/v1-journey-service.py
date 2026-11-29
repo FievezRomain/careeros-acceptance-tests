@@ -101,7 +101,7 @@ def job(env):
     from careeros_job.adapters.sources.greenhouse import GreenhouseGateway, TransportResponse
     from careeros_job.adapters.sources.open_web import DiscoverySources, OpenWebGateway
     from careeros_job.application.discovery import (
-        RunDailyDiscovery, SourceDefinition, SynchronizeSearchSnapshot,
+        ReadDiscoveredVersions, RunDailyDiscovery, SourceDefinition, SynchronizeSearchSnapshot,
     )
     from careeros_job.application.manual_capture import CaptureManualOpportunity, QueryOpportunityCatalog
     from careeros_job.application.startup import MigrationState, StartService
@@ -166,6 +166,7 @@ def job(env):
         StartService(SqliteSchema()),
         capture_manual=CaptureManualOpportunity(catalog, SystemClock(), identifiers),
         query_catalog=QueryOpportunityCatalog(catalog),
+        read_discovered_versions=ReadDiscoveredVersions(discovery),
         token_verifier=JwtTokenVerifier(SigningKeyResolver(env.issuer + "/jwks"),
                                         env.issuer, env.audience),
         synchronize_search=SynchronizeSearchSnapshot(discovery),

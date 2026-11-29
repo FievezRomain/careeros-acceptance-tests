@@ -175,7 +175,16 @@ test('V1-044: a signed-in owner completes the V1 journey across the service APIs
     assert.notEqual(isolated.items[0].event.eventId, resumed.items[0].event.eventId);
   });
 
-  const job = await stage('manual capture and daily discovery', async () => {
+  const { job, discoveryEvent } = await stage('BR-JOB-008 resumable Job discovery events', async () => {
+    const path = '/v1/internal/job/match-events';
+    const scope = 'jobs:match-events:read';
+    const projector = api(services, issue(accountId, tenantId, [scope]));
+    await anonymous('job', path, { status: 401 });
+    await owner('job', path, { status: 403 });
+    await projector('job', path + '?after=-1', { status: 422 });
+    await projector('job', path + '?limit=101', { status: 422 });
+    assert.deepEqual((await projector('job', path)).data, { items: [], nextAfter: null });
+
     const manualPayload = {
       title: '  Release Engineer ', employer: ' Synthetic Studio ',
       description: 'Maintain synthetic deployment tools.', rawSource: 'Synthetic advert copied for review.',
@@ -187,19 +196,55 @@ test('V1-044: a signed-in owner completes the V1 journey across the service APIs
     const { data: repeated } = await owner('job', '/v1/jobs/manual', post(manualPayload, 200, captureKey));
     assert.equal(repeated.opportunityId, manual.opportunityId);
 
-    await automation('job', '/v1/internal/discovery/search-snapshots', post({
+    const foreignTenantId = randomUUID();
+    const searchEvent = {
       eventId: randomUUID(), eventType: 'profile.match-relevant-change.v1', schemaVersion: '1.0',
       occurredAt: new Date().toISOString(), correlationId: randomUUID(), idempotencyKey: randomUUID(),
       accountId, tenantId, changedFields: ['searchSignature'], criteriaVersionId: criteria.criteriaVersionId,
       state: criteria.state, schedule: criteria.schedule, searchSignature: criteria.searchSignature,
+    };
+    const syncPath = '/v1/internal/discovery/search-snapshots';
+    await automation('job', syncPath, post(searchEvent));
+    const foreignAutomation = api(services, issue(randomUUID(), foreignTenantId, ['discovery:write']));
+    await foreignAutomation('job', syncPath, post({
+      ...searchEvent, eventId: randomUUID(), idempotencyKey: randomUUID(), tenantId: foreignTenantId,
     }));
     const run = (day, key) => automation('job', '/v1/internal/discovery/runs', post({
       scheduledAt: '2026-01-0' + day + 'T08:30:00Z',
     }, 200, key));
     const runKey = randomUUID();
-    assert.equal((await run(1, runKey)).data.created, 3);
+    assert.equal((await run(1, runKey)).data.created, 6);
+    const { data: firstPage, headers } = await projector('job', path + '?limit=1');
+    assert.equal(headers.get('cache-control'), 'no-store');
+    assert.equal(firstPage.nextAfter, 1);
+    assert.deepEqual(firstPage.items.map(item => item.position), [1]);
+    const { data: rest } = await projector('job', path + '?after=' + firstPage.nextAfter);
+    assert.deepEqual(rest.items.map(item => item.position), [2, 3]);
+    assert.equal(rest.nextAfter, null);
+    const events = [...firstPage.items, ...rest.items].map(item => item.event);
+    assert.equal(new Set(events.map(event => event.eventId)).size, 3);
+    for (const event of events) {
+      assert.equal(event.eventType, 'job.opportunity-version-discovered.v1');
+      assert.equal(event.accountId, accountId);
+      assert.equal(event.tenantId, tenantId);
+      assert.equal(event.criteriaVersionId, criteria.criteriaVersionId);
+      assert.equal(event.opportunityVersion, 1);
+      assert.notEqual(event.opportunityId, manual.opportunityId);
+      assert.ok(!Object.hasOwn(event, 'rawSource'));
+    }
+
+    const foreignProjector = api(services, issue(accountId, foreignTenantId, [scope]));
+    const { data: foreign } = await foreignProjector('job', path);
+    assert.deepEqual(foreign.items.map(item => item.position), [1, 2, 3]);
+    assert.ok(foreign.items.every(({ event }) => event.tenantId === foreignTenantId &&
+      event.accountId === accountId && events.every(owned => owned.eventId !== event.eventId)));
+    const unrelatedProjector = api(services, issue(randomUUID(), tenantId, [scope]));
+    assert.deepEqual((await unrelatedProjector('job', path)).data, { items: [], nextAfter: null });
+
     assert.equal((await run(1, runKey)).data.replayed, true);
     assert.equal((await run(2, randomUUID())).data.created, 0);
+    assert.deepEqual((await projector('job', path + '?limit=1')).data, firstPage);
+    assert.deepEqual((await projector('job', path + '?after=3')).data, { items: [], nextAfter: null });
     const { data: catalog } = await owner('job', '/v1/jobs');
     assert.equal(catalog.items.length, 4);
     const full = catalog.items.find(item => item.source.reference ===
@@ -212,7 +257,9 @@ test('V1-044: a signed-in owner completes the V1 journey across the service APIs
     assert.equal(unresolved.description, null);
     assert.equal(unresolved.resumeEligible, false);
     await otherAccount('job', '/v1/jobs/' + full.opportunityId, { status: 404 });
-    return full;
+    const discoveryEvent = events.find(event => event.opportunityId === full.opportunityId);
+    assert.ok(discoveryEvent);
+    return { job: full, discoveryEvent };
   });
 
   const { pins, recommendationEvent } = await stage('owned recommendation and exactly one notification', async () => {
@@ -241,7 +288,8 @@ test('V1-044: a signed-in owner completes the V1 journey across the service APIs
       criteria: { criteriaVersionId: criteria.criteriaVersionId, threshold: criteria.criteria.minimumScore },
     }));
     const offerProjection = {
-      kind: 'opportunity', eventId: randomUUID(), occurredAt, revision: job.version,
+      kind: 'opportunity', eventId: discoveryEvent.eventId, occurredAt: discoveryEvent.occurredAt,
+      revision: discoveryEvent.opportunityVersion,
       job: { groupId: job.groupId, title: job.title, status: 'active', opportunity: {
         accountId, tenantId, versionId: job.opportunityId, sourceAccess: job.sourceAccess,
         requirements: [{

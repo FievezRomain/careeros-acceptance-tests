@@ -378,6 +378,42 @@ test('V1-044: a signed-in owner completes the V1 journey across the service APIs
     await otherTenant('application', path, { status: 404 });
     await otherAccount('application', path + '/history', { status: 404 });
 
+    await stage('BR-APP-012 owned approval receipts for account export', async () => {
+      const approvalsPath = path + '/approvals';
+      await anonymous('application', approvalsPath, { status: 401 });
+      await automation('application', approvalsPath, { status: 403 });
+      for (const unauthorized of [otherAccount, otherTenant]) {
+        await unauthorized('application', approvalsPath, { status: 404 });
+      }
+
+      const { data: second } = await owner('application', approvalsPath, post(approvalCommand, 201));
+      const reader = api(services, issue(accountId, tenantId, ['applications:read']));
+      const { data: firstPage, headers: listHeaders } = await reader('application', approvalsPath + '?pageSize=1');
+      assert.equal(listHeaders.get('cache-control'), 'no-store');
+      assert.equal(firstPage.items.length, 1);
+      const cursor = firstPage.page.nextCursor;
+      assert.equal(cursor, firstPage.items[0].approvalId);
+      const { data: finalPage } = await reader('application', approvalsPath + '?pageSize=1&cursor=' + cursor);
+      assert.equal(finalPage.items.length, 1);
+      assert.equal(finalPage.page.nextCursor, null);
+      const expected = new Map([approval, second].map(item => [item.approvalId, item]));
+      for (const item of [...firstPage.items, ...finalPage.items]) {
+        assert.deepEqual(item, expected.get(item.approvalId));
+        expected.delete(item.approvalId);
+      }
+      assert.equal(expected.size, 0);
+
+      const { data: separate } = await owner('application', '/v1/applications',
+        post({ opportunityVersionId: pins.opportunityVersionId, confirmSeparateApplication: true }, 201));
+      const separateApprovals = '/v1/applications/' + separate.applicationId + '/approvals';
+      assert.deepEqual((await reader('application', separateApprovals)).data,
+        { items: [], page: { nextCursor: null } });
+      const { data: invalid } = await reader('application', separateApprovals + '?cursor=' + cursor, {
+        status: 400,
+      });
+      assert.equal(invalid.code, 'INVALID_APPROVAL_CURSOR');
+    });
+
     const submittedCommand = { kind: 'transition', status: 'submitted', confirmSubmitted: true,
       note: 'Synthetic private application note.' };
     await owner('application', path + '/transitions',

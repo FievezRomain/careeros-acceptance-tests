@@ -101,6 +101,7 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | BR-APP-009 | A person can correct a wrong status while preserving that a correction occurred. A correction to the current status links to its latest manual change and preserves the original report. |
 | BR-APP-010 | The owner must explicitly approve the exact offer version and current, approved resume PDF before the package may be used. The receipt preserves the actor, timestamp and immutable package references. A changed PDF requires a separate approval. Recording an approval does not submit the application. |
 | BR-APP-011 | The person can browse only their own applications in reverse creation order, open their pinned offers and status history, and select an application for the exact offer version when preparing a package. |
+| BR-APP-012 | A signed-in person can retrieve all retained approval receipts for an application they own in their tenant, preserving the exact package and approval evidence. |
 
 ## Messages, follow-ups and notifications
 

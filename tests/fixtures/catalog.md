@@ -111,14 +111,14 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | BR-COM-005 | A follow-up becomes due from the latest recorded application activity and the person's chosen delay. A terminal status cancels the follow-up. The application must still be eligible for the same activity when the workflow confirms delivery. |
 | BR-COM-006 | A due follow-up prepares or recovers one draft for that application activity. Reminders and drafts require no delivery approval. Delivery of the reviewed draft requires approval and a separate explicit confirmation. |
 | BR-COM-007 | The person can enable or disable each notification category and delivery channel independently. Telegram starts disabled and enabling it requires explicit consent. |
-| BR-COM-008 | In-app history and Telegram Bot delivery are the V1 notification channels. Email is not used. Telegram delivery starts only after explicit opt-in and successful account linking. |
+| BR-COM-008 | In-app history and Telegram Bot delivery are the V1 notification channels. Email is not used. A Telegram delivery request is eligible only with current opt-in and an active confirmed association. |
 | BR-COM-009 | Equivalent events with occurrence times within fifteen minutes share one notification plan for that account and tenant. An event replay keeps its original outcome. |
 | BR-COM-010 | Quiet hours defer non-urgent notifications until the next allowed period; CareerOS has no V1 event that overrides quiet hours as an emergency. |
-| BR-COM-011 | A notification states why it was sent and provides a direct way to view the related opportunity or application. |
+| BR-COM-011 | A notification gives the reason for the notification and a direct link to the related opportunity or application. Recommendation notices identify a newly matching opportunity and link to its pinned offer. |
 | BR-COM-012 | Disabling a channel stops future sends through that channel. The effective plan excludes that channel from pending notifications without deleting existing opportunities, applications or in-app history. |
 | BR-COM-013 | Provider fees, unavailable channels or provider rejection must not cause a silent loss: the notification remains visible in-app and its external delivery state is shown. |
-| BR-COM-014 | Telegram linking begins only after the person starts the CareerOS bot and confirms a one-time association from their signed-in CareerOS account; the person can revoke the association at any time. |
-| BR-COM-015 | An external notification contains only the minimum information needed to understand the event and a link back to CareerOS; resume content, message bodies and private application notes are not sent in the notification. |
+| BR-COM-014 | Telegram linking begins with a private CareerOS bot start. The person confirms a single-use code from their signed-in CareerOS account within ten minutes. The person can revoke the association at any time. |
+| BR-COM-015 | An external notification and its delivery request carry only the reason and link required to understand the notification. The internal request also provides its delivery identifiers and destination separately from the content. Resume text, message bodies and private application notes stay in CareerOS. |
 | BR-COM-016 | The owner can preview the exact text, intended recipients and channel of each immutable message draft version. Editing creates a new version and preserves the earlier preview. Creation and preview leave the message in draft. |
 | BR-COM-017 | When daily digest is enabled, eligible notifications for the same account and next allowed local digest time share one digest group. Quiet hours still apply. |
 

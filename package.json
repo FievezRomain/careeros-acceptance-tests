@@ -24,6 +24,7 @@
     "test:application-approvals": "node scripts/test-application.mjs approvals",
     "test:application-tracking": "node scripts/test-application.mjs tracking",
     "test:message-drafts": "node scripts/test-communication.mjs",
+    "test:notification-channel": "node scripts/test-communication.mjs channel",
     "test:notification-preferences": "node scripts/test-communication.mjs notifications",
     "test:message-delivery": "node scripts/test-communication.mjs delivery",
     "test:application-follow-up": "node tests/application-follow-up.mjs",

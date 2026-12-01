@@ -40,6 +40,7 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | BR-JOB-005 | An opportunity can be marked saved, ignored, expired or converted into an application. Ignored and expired opportunities are excluded from active recommendations. |
 | BR-JOB-006 | CareerOS distinguishes information stated by the source from information inferred or left unknown. A link awaiting verification identifies its unknown fields. Drafting a resume for that opportunity requires verified or explicitly imported full text. |
 | BR-JOB-007 | A newly detected opportunity is notified only when it is not a duplicate, is still actionable and meets the person's saved criteria or notification threshold. |
+| BR-JOB-008 | A projector authorized for an account and tenant can resume reading committed Job discovery events from its last processed position. Each position stays stable on replay, and unchanged rediscovery adds no event. |
 
 ## Matching and recommendations
 

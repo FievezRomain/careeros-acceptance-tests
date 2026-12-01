@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
 
-import { startJourneyStack } from '../scripts/v1-journey-stack.mjs';
+import { readAccountArchive, startJourneyStack } from '../scripts/v1-journey-stack.mjs';
 
 const scopes = [
+  'account:export',
   'profile:read', 'profile:write', 'jobs:read', 'jobs:write',
   'matching:recommendations:read', 'matching:recommendations:write', 'matching:recommendations:deliver',
   'resume:drafts:generate', 'resume:versions:read', 'resume:versions:write', 'resume:versions:approve',
@@ -195,6 +196,11 @@ test('V1-044: a signed-in owner completes the V1 journey across the service APIs
     assert.equal(manual.title, 'Release Engineer');
     const { data: repeated } = await owner('job', '/v1/jobs/manual', post(manualPayload, 200, captureKey));
     assert.equal(repeated.opportunityId, manual.opportunityId);
+    const { data: revised } = await owner('job', '/v1/jobs/manual', post({
+      ...manualPayload, description: 'Maintain synthetic deployment tools and rollbacks.',
+    }, 201));
+    assert.equal(revised.groupId, manual.groupId);
+    assert.equal(revised.version, 2);
 
     const foreignTenantId = randomUUID();
     const searchEvent = {
@@ -396,15 +402,15 @@ test('V1-044: a signed-in owner completes the V1 journey across the service APIs
     await owner('resume', path + '?afterResumeId=' + version.resumeId, { status: 422 });
 
     const secondary = randomUUID();
-    const register = (client, resumeId) => client('resume', '/v1/resumes/' + resumeId + '/versions',
-      post({
-        profileSnapshotId: snapshot.snapshotId,
-        artifacts: [{ format: 'pdf', objectKey: randomUUID(), sha256: 'b'.repeat(64), byteSize: 19 }],
-      }, 201));
-    await register(owner, secondary);
-    await register(owner, secondary);
-    await register(otherAccount, version.resumeId);
-    await register(otherTenant, version.resumeId);
+    const foreignResumeId = randomUUID();
+    const render = (client, resumeId, profileSnapshotId) => client('resume',
+      '/v1/resumes/' + resumeId + '/exports', post({ profileSnapshotId }, 201));
+    await render(owner, secondary, snapshot.snapshotId);
+    await render(owner, secondary, snapshot.snapshotId);
+    for (const foreign of [otherAccount, otherTenant]) {
+      const { data: ownSnapshot } = await foreign('profile', '/v1/profile/snapshots', post(undefined, 201));
+      await render(foreign, foreignResumeId, ownSnapshot.snapshotId);
+    }
 
     const records = [];
     const query = new URLSearchParams({ limit: '1' });
@@ -441,9 +447,9 @@ test('V1-044: a signed-in owner completes the V1 journey across the service APIs
     for (const foreign of [otherAccount, otherTenant]) {
       const { data } = await foreign('resume', path);
       assert.equal(data.items.length, 1);
-      assert.equal(data.items[0].resumeId, version.resumeId);
+      assert.equal(data.items[0].resumeId, foreignResumeId);
       assert.equal(data.items[0].approval, null);
-      assert.equal(data.items[0].artifacts[0].sha256, 'b'.repeat(64));
+      assert.notEqual(data.items[0].artifacts.find(item => item.format === 'pdf').sha256, pdfSha256);
     }
   });
 
@@ -596,6 +602,49 @@ test('V1-044: a signed-in owner completes the V1 journey across the service APIs
     const statuses = [...history.items].sort((a, b) => a.position - b.position).map(item => item.status);
     assert.deepEqual(statuses, ['submitted', 'interview']);
     return { applicationId, submitted, interview };
+  });
+
+  await stage('BR-ACC-003 download the owned account archive', async () => {
+    const path = '/v1/account/export';
+    await anonymous('identity', path, { status: 401 });
+    await readOnly('identity', path, { status: 403 });
+    const incompleteGrant = api(services, issue(accountId, tenantId, ['account:export']));
+    const { data: failure } = await incompleteGrant('identity', path, { status: 503 });
+    assert.deepEqual(failure, { detail: { code: 'EXPORT_UNAVAILABLE' } });
+    const { data: bytes, headers } = await owner('identity', path, { format: 'bytes' });
+    assert.equal(headers.get('content-type'), 'application/zip');
+    assert.equal(headers.get('cache-control'), 'no-store');
+    assert.equal(headers.get('content-disposition'), 'attachment; filename="careeros-account.zip"');
+    const archive = readAccountArchive(bytes);
+    assert.deepEqual(archive['account.json'], { formatVersion: 1, accountId, tenantId });
+    assert.ok(archive['profile.json'].items.some(item => item.itemId === fact.itemId));
+    assert.ok(archive['profile.json'].snapshots.some(item => item.snapshotId === snapshot.snapshotId));
+    const jobs = archive['jobs/page-1.json'].items;
+    assert.ok(jobs.some(item => item.opportunityId === job.opportunityId));
+    assert.deepEqual(jobs.filter(item => item.source.reference.endsWith('/release-engineer'))
+      .map(item => item.version).sort(), [1, 2]);
+    for (const artifact of version.artifacts) {
+      assert.equal(archive[`resumes/${version.resumeId}/${version.version}/resume.${artifact.format}`],
+        artifact.sha256);
+    }
+    assert.ok(archive['applications/page-1.json'].items.some(item => item.applicationId === applicationId));
+    assert.ok(archive[`applications/${applicationId}/approvals/page-1.json`].items.length > 0);
+    assert.equal(archive[`applications/${applicationId}/history/page-1.json`].items.length, 2);
+    assert.equal(archive['communication/messages-1.json'].items.length, 3);
+    assert.equal(archive['communication/notifications-1.json'].items.length, 1);
+    assert.equal(archive['communication/preferences.json'].settings.channels.telegram, true);
+
+    for (const foreign of [otherAccount, otherTenant]) {
+      const { data } = await foreign('identity', path, { format: 'bytes' });
+      const isolated = readAccountArchive(data);
+      assert.notDeepEqual(isolated['account.json'], archive['account.json']);
+      assert.ok(isolated['profile.json'].items.every(item => item.itemId !== fact.itemId));
+      assert.ok(isolated['jobs/page-1.json'].items.every(item => item.opportunityId !== job.opportunityId));
+      assert.equal(isolated['resumes/page-1.json'].items.length, 1);
+      assert.ok(!Object.hasOwn(isolated, `resumes/${version.resumeId}/${version.version}/resume.pdf`));
+      assert.deepEqual(isolated['applications/page-1.json'].items, []);
+      assert.deepEqual(isolated['communication/notifications-1.json'].items, []);
+    }
   });
 
   await stage('observe the private funnel through Analytics', async () => {

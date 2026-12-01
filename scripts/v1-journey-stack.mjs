@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -14,6 +14,17 @@ const fixture = fileURLToPath(new URL('./v1-journey-service.py', import.meta.url
 const audience = 'careeros-journey-fixture';
 const platform = process.platform === 'win32' ? ['Scripts', 'python.exe'] : ['bin', 'python'];
 const timeout = 120_000;
+
+export function readAccountArchive(archive) {
+  const python = join(workspace, 'services', 'identity-service', '.venv', ...platform);
+  return JSON.parse(execFileSync(python, ['-c', [
+    'import hashlib, io, json, sys, zipfile',
+    'with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as archive:',
+    '    print(json.dumps({entry: json.loads(archive.read(entry)) if entry.endswith(".json")',
+    '                      else hashlib.sha256(archive.read(entry)).hexdigest()',
+    '                      for entry in archive.namelist()}))',
+  ].join('\n')], { input: archive, maxBuffer: 8 * 1024 * 1024 }));
+}
 
 function fixtureEnvironment() {
   const system = new Set(['path', 'systemroot', 'windir', 'temp', 'tmp', 'tmpdir', 'ld_library_path']);
@@ -118,6 +129,7 @@ export async function startJourneyStack(t) {
   const communication = start('communication', [matching]);
   const ats = start('ats', [resume, matching]);
   const application = start('application', [job, resume]);
-  await Promise.all([analytics, communication, ats, application]);
+  const identityApi = start('identity', [profile, job, resume, application, communication]);
+  await Promise.all([analytics, ats, identityApi]);
   return { issue, services };
 }

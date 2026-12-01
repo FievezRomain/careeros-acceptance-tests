@@ -279,6 +279,20 @@ def communication(env):
     )
 
 
+def identity(env):
+    from careeros_identity.adapters.http import Settings, create_app
+
+    return create_app(Settings.model_validate({
+        **env.oidc_settings(),
+        "app_env": "test",
+        "log_level": "warning",
+        "account_export_endpoints": {
+            name: env.services[name]
+            for name in ("profile", "job", "resume", "application", "communication")
+        },
+    }))
+
+
 def analytics(env):
     from careeros_analytics.adapters.http import create_app
     from careeros_analytics.adapters.oidc import OidcVerifier
@@ -302,7 +316,7 @@ class FixtureServer(uvicorn.Server):
 
 
 factories = {factory.__name__: factory for factory in (
-    profile, gateway, job, matching, resume, ats, application, communication, analytics,
+    profile, gateway, job, matching, resume, ats, application, communication, analytics, identity,
 )}
 role = sys.argv[1]
 environment = Environment(role, loads(sys.stdin.readline()))

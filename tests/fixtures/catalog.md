@@ -8,7 +8,7 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | --- | --- |
 | BR-ACC-001 | A person must be signed in before accessing their CareerOS workspace. |
 | BR-ACC-002 | A person can see and change only their own profile, opportunities, resumes, applications, messages and results. |
-| BR-ACC-003 | A person can request an export of the information they supplied and the career artifacts created for them. |
+| BR-ACC-003 | A person can download a private archive of their profile, opportunity versions, applications, communications and generated resume files for the authenticated account and tenant. If a data source is unavailable, the export fails instead of returning an incomplete archive. |
 | BR-ACC-004 | A person can request deletion of their CareerOS account; the product explains what is deleted immediately and what must be retained for a stated legal or audit reason. |
 | BR-ACC-005 | A person must explicitly choose whether optional communication channels may be used. Refusing an optional channel cannot block the core product. |
 

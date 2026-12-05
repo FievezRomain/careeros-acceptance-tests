@@ -33,6 +33,7 @@
     "test:analytics-ingestion": "node scripts/test-analytics.mjs",
     "test:analytics-funnel": "node scripts/test-analytics.mjs funnel",
     "test:analytics-dashboard": "node --test tests/analytics-dashboard.acceptance.mjs",
+    "test:localized-web-interface": "node --test tests/localized-web-interface.acceptance.mjs",
     "traceability": "node scripts/check-traceability.mjs",
     "coverage:no-new-gaps": "node scripts/check-traceability.mjs --no-new-gaps",
     "coverage:full": "node scripts/check-traceability.mjs --require-full"

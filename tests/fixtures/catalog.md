@@ -11,6 +11,7 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | BR-ACC-003 | A person can request an export of the information they supplied and the career artifacts created for them. |
 | BR-ACC-004 | A person can request deletion of their CareerOS account; the product explains what is deleted immediately and what must be retained for a stated legal or audit reason. |
 | BR-ACC-005 | A person must explicitly choose whether optional communication channels may be used. Refusing an optional channel cannot block the core product. |
+| BR-ACC-006 | A person can use the web interface in English or French, change the language from the interface, and keep that preference in the same browser. All product-authored interface text and locale-sensitive dates and numbers follow the selected language. |
 
 ## Professional profile and evidence
 

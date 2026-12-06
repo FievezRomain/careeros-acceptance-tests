@@ -24,3 +24,10 @@ Feature: Recommendations follow owned opportunity and criteria versions
     Then both offers can produce recommendations with the same compatibility score
     And the offer with the matching role hint is listed first
     And an explicitly excluded title retains its exclusion
+
+  @BR-MAT-012
+  Scenario: Match a cadence against explicitly comparable offer evidence
+    Given a search requiring a minimum of two remote days per week
+    Then a known weekly shortfall prevents eligibility
+    And a missing or differently expressed cadence stays visible as unknown
+    And changing the same cadence to preferred preserves eligibility and prioritizes matches at equal scores

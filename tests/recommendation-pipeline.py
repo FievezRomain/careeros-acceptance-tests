@@ -203,4 +203,34 @@ with TestClient(create_app(settings, Identity(), extractor, SqlRecommendationSto
     ]
     assert call(f'/v1/recommendations/{uid(77)}')['reason'] == 'excluded'
 
+    # BR-MAT-012. Compare a stated cadence only in its original unit.
+    required = profile(1, 11, 5)
+    cadence = {'unit': 'remote_days_per_week', 'days': 2, 'strength': 'required'}
+    required['criteria'].update(criteriaVersionId=uid(120), remotePolicy='hybrid', hybridCadence=cadence)
+    update(required)
+    for group, version, days, unit, expected in (
+        (78, 89, 2, 'remote_days_per_week', ('active', 'matches')),
+        (79, 90, 1, 'remote_days_per_week', ('inactive', 'differs')),
+        (80, 91, 4, 'onsite_days_per_month', ('active', 'unknown')),
+        (81, 92, None, 'remote_days_per_week', ('active', 'unknown')),
+    ):
+        hybrid = opportunity(1, 1, group=group, version=version)
+        hybrid['job']['workMode'] = 'hybrid'
+        if days is not None:
+            statement = f'{days} ' + ('remote days per week' if unit == 'remote_days_per_week'
+                                   else 'on-site days per month')
+            hybrid['source']['jobText'] += ' ' + statement + '.'
+            hybrid['job']['hybridCadences'] = [{'unit': unit, 'days': days, 'statement': statement}]
+        update(hybrid)
+        assessed = call(f'/v1/recommendations/{uid(group)}')
+        assert (assessed['state'], assessed['hybridCadenceFit']) == expected
+    assert call(f'/v1/recommendations/{uid(79)}')['reason'] == 'hybrid_cadence_mismatch'
+
+    flexible = profile(1, 12, 5)
+    flexible['criteria'].update(criteriaVersionId=uid(121), remotePolicy='hybrid',
+                                hybridCadence={**cadence, 'strength': 'preferred'})
+    update(flexible)
+    assert call(f'/v1/recommendations/{uid(79)}')['state'] == 'active'
+    assert listing()[0]['groupId'] == uid(78)
+
 print('V1-058 HTTP acceptance passed for recommendation decisions, evidence, ownership and replay.')

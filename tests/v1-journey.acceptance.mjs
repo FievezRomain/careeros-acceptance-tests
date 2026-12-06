@@ -287,6 +287,21 @@ test('V1-044: a signed-in owner completes the V1 journey across the service APIs
     assert.ok(found.items.every(offer => offer.source.kind === 'greenhouse'));
   });
 
+  await stage('BR-PRO-014 owned hybrid cadence outside the retrieval signature', async () => {
+    const cadenceOwner = api(services, issue(randomUUID(), tenantId, scopes));
+    const hybridCadence = { unit: 'onsite_days_per_month', days: 6, strength: 'preferred' };
+    const input = {
+      targetRoles: [], locations: ['Paris'], remotePolicy: 'hybrid',
+      contractTypes: ['CDI'], exclusions: [], minimumScore: 70, hybridCadence,
+    };
+    const { data: saved } = await cadenceOwner('profile', searchCriteria, { method: 'PUT', body: input });
+    assert.deepEqual(saved.criteria.hybridCadence, hybridCadence);
+    assert.equal(Object.hasOwn(saved.searchSignature, 'hybridCadence'), false);
+    await cadenceOwner('profile', searchCriteria, { method: 'PUT', body: { ...input, remotePolicy: 'onsite' }, status: 422 });
+    const { data: unchanged } = await cadenceOwner('profile', searchCriteria);
+    assert.equal(unchanged.criteriaVersionId, saved.criteriaVersionId);
+  });
+
   const { pins, recommendationEvent } = await stage('owned recommendation and exactly one notification', async () => {
     const { data: challenge } = await bot('communication', '/v1/internal/telegram-link-challenges',
       post({ updateId: 1, chatId: 8901234, senderId: 8901234, chatType: 'private' }, 201));

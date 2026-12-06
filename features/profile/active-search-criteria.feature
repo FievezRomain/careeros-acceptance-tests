@@ -33,3 +33,10 @@ Feature: Configure an owned daily opportunity search
     When the person activates the search and a structured source is collected
     Then the saved criteria and projected signature contain an empty role list
     And an eligible structured opportunity is discovered
+
+  @BR-PRO-014
+  Scenario: Record a preferred or required hybrid cadence
+    Given the person selects hybrid work
+    When the person saves a maximum number of monthly on-site days as a preference
+    Then the owned search preserves the stated quantity and strength
+    And the public-source retrieval signature omits the cadence

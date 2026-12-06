@@ -31,6 +31,7 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | BR-PRO-011 | A signed-in person can download their current profile facts, retained snapshots and search criteria history. The download is restricted to their account and tenant and excludes operational records. |
 | BR-PRO-012 | A projector authorized for an account and tenant can resume reading committed match-relevant Profile changes from its last processed position. Each position stays stable on replay. |
 | BR-PRO-013 | A person may save an active search with no role hints. Structured sources remain available, and open-web discovery uses role hints when present. |
+| BR-PRO-014 | A person using hybrid search may set a minimum of weekly remote days or a maximum of monthly on-site days as a preference or a requirement. The owned search preserves the cadence in its criteria version. |
 
 ## Job opportunities
 
@@ -60,6 +61,7 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | BR-MAT-009 | A full-text opportunity version's completed requirement extraction is reused across profile evaluations that share that version. A link awaiting verification is not submitted for extraction. |
 | BR-MAT-010 | A supported minimum in a verified, unambiguous offer statement is compared with a confirmed profile value on the same scale. A confirmed shortfall on a mandatory minimum is a hard conflict. An unknown value remains unassessed. |
 | BR-MAT-011 | Role hints can prioritize equally suitable opportunities. An opportunity remains eligible for recommendation regardless of whether its title matches a role hint. Explicit exclusions retain their own effect. |
+| BR-MAT-012 | Matching compares hybrid cadence only against comparable, explicitly stated evidence. A known mismatch with a required cadence prevents eligibility. A preferred cadence can improve ordering, and missing or incomparable information remains visible as unknown. |
 
 ## Resume and application documents
 

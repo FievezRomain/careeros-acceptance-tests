@@ -12,6 +12,7 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | BR-ACC-004 | A person can request deletion of their CareerOS account; the product explains what is deleted immediately and what must be retained for a stated legal or audit reason. |
 | BR-ACC-005 | A person must explicitly choose whether optional communication channels may be used. Refusing an optional channel cannot block the core product. |
 | BR-ACC-006 | A person can use the web interface in English or French, change the language from the interface, and keep that preference in the same browser. All product-authored interface text and locale-sensitive dates and numbers follow the selected language. |
+| BR-ACC-007 | A person can resume their Web workspace in the same browser within five days of their last use. Returning to the workspace or interacting with it restarts the inactivity window. Background activity does not extend it. After inactivity, sign-out or session revocation, protected access requires a valid sign-in. |
 
 ## Professional profile and evidence
 

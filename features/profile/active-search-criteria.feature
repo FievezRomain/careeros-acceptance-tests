@@ -48,3 +48,9 @@ Feature: Configure an owned daily opportunity search
     Then the objective cannot be stored as confirmed evidence
     And the public retrieval signature contains neither the note nor the evidence
     And the owner can save and clear the note when the provider is unavailable
+
+  @BR-PRO-016
+  Scenario: Review profile-derived role families before public discovery
+    Given the owner has confirmed evidence and a saved preference
+    When the owner retains only one of the proposed role families
+    Then public discovery receives the retained title and no private profile evidence

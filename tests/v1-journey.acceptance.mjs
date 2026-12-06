@@ -168,6 +168,34 @@ test('V1-044: a signed-in owner completes the V1 journey across the service APIs
     assert.ok(!('careerDirection' in cleared.data.criteria));
   });
 
+  await stage('BR-PRO-016 confirmed evidence and owner-approved discovery terms', async () => {
+    const candidate = api(services, issue(randomUUID(), tenantId, scopes));
+    const route = searchCriteria + '/role-suggestions';
+    const options = { method: 'PUT', body: {
+      targetRoles: [], locations: ['Paris'], remotePolicy: 'any', contractTypes: ['CDI'],
+      exclusions: [], minimumScore: 70, careerDirection: {
+        text: 'Work in renewable energy. A private marker.',
+        preferences: [{ kind: 'objective', excerpt: 'renewable energy', label: 'Renewable energy' }],
+      },
+    } };
+    assert.deepEqual((await candidate('profile', route, post(undefined))).data, { roles: [] });
+    await candidate('profile', profileItems, post({kind: 'skill', name: 'Business analysis'}, 201));
+    await candidate('profile', profileItems, post({
+      kind: 'skill', name: 'Unconfirmed marker',
+      provenance: { origin: 'resumeImport', sourceId: 'fixture-origin' },
+    }, 201));
+    const initial = await candidate('profile', searchCriteria, options);
+    assert.deepEqual(initial.data.searchSignature.targetRoles, []);
+    const { data: suggestions } = await candidate('profile', route, post(undefined));
+    assert.deepEqual(suggestions.roles, ['Renewable Energy Analyst', 'Project Coordinator']);
+    const { body } = options;
+    const approved = await candidate('profile', searchCriteria, {
+      method: 'PUT', body: { ...body, directionRoleFamilies: [suggestions.roles[0]] },
+    });
+    assert.deepEqual(approved.data.searchSignature.targetRoles, ['renewable energy analyst']);
+    assert.doesNotMatch(JSON.stringify(approved.data.searchSignature), /private marker|analysis|coordinator/i);
+  });
+
   await stage('BR-PRO-012 resumable Profile match events', async () => {
     const path = '/v1/internal/profile/match-events';
     const scope = 'profile:match-events:read';

@@ -66,6 +66,7 @@ def profile(env):
     from careeros_profile.application.career_direction import (
         DirectionSuggestion, DirectionSuggestions, DirectionUnavailable,
     )
+    from careeros_profile.application.use_cases.discovery_roles import RoleSuggestions
 
     class CareerDirectionFixture:
         def suggest(self, note):
@@ -77,8 +78,15 @@ def profile(env):
                 DirectionSuggestion(kind="achievement", excerpt="Unsupported statement"),
             ))
 
+        def suggest_roles(self, evidence, preferences):
+            assert tuple(evidence) == ("Skill: Business analysis",)
+            assert tuple(preferences) == ("Renewable energy",)
+            return RoleSuggestions(roles=("Renewable Energy Analyst", "Project Coordinator"))
+
+    interpreter = CareerDirectionFixture()
     return create_app(Settings(app_env="test", log_level="warning", database_url=env.database(),
-                               **env.oidc_settings()), direction_interpreter=CareerDirectionFixture())
+                               **env.oidc_settings()), direction_interpreter=interpreter,
+                      role_interpreter=interpreter)
 
 
 def gateway(_env):

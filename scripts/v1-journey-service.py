@@ -63,9 +63,22 @@ class Environment:
 
 def profile(env):
     from careeros_profile.adapters.http import Settings, create_app
+    from careeros_profile.application.career_direction import (
+        DirectionSuggestion, DirectionSuggestions, DirectionUnavailable,
+    )
+
+    class CareerDirectionFixture:
+        def suggest(self, note):
+            if note.text.startswith("Provider unavailable"):
+                raise DirectionUnavailable
+            return DirectionSuggestions(suggestions=(
+                DirectionSuggestion(kind="objective", excerpt="Move into renewables"),
+                DirectionSuggestion(kind="responsibility", excerpt="Led incident response"),
+                DirectionSuggestion(kind="achievement", excerpt="Unsupported statement"),
+            ))
 
     return create_app(Settings(app_env="test", log_level="warning", database_url=env.database(),
-                               **env.oidc_settings()))
+                               **env.oidc_settings()), direction_interpreter=CareerDirectionFixture())
 
 
 def gateway(_env):

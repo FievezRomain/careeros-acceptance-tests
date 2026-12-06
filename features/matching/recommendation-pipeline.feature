@@ -31,3 +31,10 @@ Feature: Recommendations follow owned opportunity and criteria versions
     Then a known weekly shortfall prevents eligibility
     And a missing or differently expressed cadence stays visible as unknown
     And changing the same cadence to preferred preserves eligibility and prioritizes matches at equal scores
+
+  @BR-MAT-013
+  Scenario: Explain direction alignment separately from matching evidence
+    Given two offers qualify with the same verified compatibility
+    When the title of only one offer supports an approved role family
+    Then both remain eligible with the same score
+    And the other offer shows unknown direction alignment

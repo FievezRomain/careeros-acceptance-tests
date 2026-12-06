@@ -233,4 +233,15 @@ with TestClient(create_app(settings, Identity(), extractor, SqlRecommendationSto
     assert call(f'/v1/recommendations/{uid(79)}')['state'] == 'active'
     assert listing()[0]['groupId'] == uid(78)
 
+    # BR-MAT-013. Direction alignment describes relevance without affecting qualification.
+    direction = profile(1, 13, 5)
+    direction['criteria'].update(criteriaVersionId=uid(122), directionRoleFamilies=['Platform Engineer'])
+    update(direction)
+    aligned = call(f'/v1/recommendations/{uid(76)}')
+    unclear = call(f'/v1/recommendations/{uid(75)}')
+    assert aligned['match']['score'] == unclear['match']['score'] == 100
+    assert aligned['state'] == unclear['state'] == 'active'
+    assert aligned['directionAlignment'] == 'evidenced'
+    assert unclear['directionAlignment'] == 'unknown'
+
 print('V1-058 HTTP acceptance passed for recommendation decisions, evidence, ownership and replay.')

@@ -40,3 +40,11 @@ Feature: Configure an owned daily opportunity search
     When the person saves a maximum number of monthly on-site days as a preference
     Then the owned search preserves the stated quantity and strength
     And the public-source retrieval signature omits the cadence
+
+  @BR-PRO-015
+  Scenario: Review and confirm evidence from a private direction
+    Given the owner enters a private project and a past responsibility
+    When the owner requests suggestions and confirms only the responsibility
+    Then the objective cannot be stored as confirmed evidence
+    And the public retrieval signature contains neither the note nor the evidence
+    And the owner can save and clear the note when the provider is unavailable

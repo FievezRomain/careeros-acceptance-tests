@@ -130,6 +130,44 @@ test('V1-044: a signed-in owner completes the V1 journey across the service APIs
     }
   });
 
+  await stage('BR-PRO-015 private career direction and explicit confirmation', async () => {
+    const candidate = api(services, issue(randomUUID(), tenantId, scopes));
+    const path = searchCriteria + '/direction-suggestions';
+    const text = 'Move into renewables. Led incident response.';
+    const directions = { targetRoles: [], locations: ['Paris'], remotePolicy: 'any',
+      contractTypes: ['CDI'], exclusions: [], minimumScore: 70 };
+    await anonymous('profile', path, post({ text }, 401));
+    await readOnly('profile', path, post({ text }, 403));
+    const { data: result, headers } = await candidate('profile', path, post({ text }));
+    assert.equal(headers.get('cache-control'), 'no-store');
+    assert.deepEqual(result.suggestions, [
+      { kind: 'objective', excerpt: 'Move into renewables' },
+      { kind: 'responsibility', excerpt: 'Led incident response' },
+    ]);
+    await candidate('profile', searchCriteria, { status: 404 });
+    const editedFact = { ...result.suggestions[1], label: 'Incident response leadership' };
+    await candidate('profile', searchCriteria, { method: 'PUT', status: 422, body: {
+      ...directions, careerDirection: {
+        text, confirmedEvidence: [{ ...result.suggestions[0], label: 'Renewables objective' }],
+      },
+    } });
+    const stored = await candidate('profile', searchCriteria, { method: 'PUT', body: {
+      ...directions, careerDirection: { text, confirmedEvidence: [editedFact] },
+    } });
+    assert.deepEqual(stored.data.criteria.careerDirection.confirmedEvidence, [editedFact]);
+    assert.ok(!JSON.stringify(stored.data.searchSignature).includes('incident response'));
+    const unavailableText = 'Provider unavailable for this private note.';
+    await candidate('profile', path, post({ text: unavailableText }, 503));
+    const savedWithoutAi = await candidate('profile', searchCriteria, { method: 'PUT', body: {
+      ...directions, careerDirection: { text: unavailableText },
+    } });
+    assert.deepEqual(savedWithoutAi.data.criteria.careerDirection, {
+      text: unavailableText, preferences: [], confirmedEvidence: [],
+    });
+    const cleared = await candidate('profile', searchCriteria, { method: 'PUT', body: directions });
+    assert.ok(!('careerDirection' in cleared.data.criteria));
+  });
+
   await stage('BR-PRO-012 resumable Profile match events', async () => {
     const path = '/v1/internal/profile/match-events';
     const scope = 'profile:match-events:read';

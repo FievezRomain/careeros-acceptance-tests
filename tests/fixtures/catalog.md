@@ -32,6 +32,7 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | BR-PRO-012 | A projector authorized for an account and tenant can resume reading committed match-relevant Profile changes from its last processed position. Each position stays stable on replay. |
 | BR-PRO-013 | A person may save an active search with no role hints. Structured sources remain available, and open-web discovery uses role hints when present. |
 | BR-PRO-014 | A person using hybrid search may set a minimum of weekly remote days or a maximum of monthly on-site days as a preference or a requirement. The owned search preserves the cadence in its criteria version. |
+| BR-PRO-015 | A person may save, edit or clear a private career direction without AI. AI suggestions must quote the note. An objective remains a preference, and suggested facts enter the owned evidence only after explicit user confirmation. The note and private evidence stay outside public discovery. |
 
 ## Job opportunities
 

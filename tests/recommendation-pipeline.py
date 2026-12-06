@@ -184,4 +184,23 @@ with TestClient(create_app(settings, Identity(), extractor, SqlRecommendationSto
     assert unknown['match']['hardConflicts'] == []
     assert unknown['match']['findings'][0]['qualification']['status'] == 'unknown'
 
+    # BR-MAT-011. An unlisted title can qualify and ties favor a supplied hint.
+    final_search = profile(1, 10, 5)
+    final_search['criteria'].update(criteriaVersionId=uid(119), targetRoles=['Platform Engineer'],
+                                    exclusions=['Synthetic excluded role'])
+    update(final_search)
+    related = opportunity(1, 1, group=75, version=86)
+    related['job']['title'] = 'Automation Specialist'
+    exact = opportunity(1, 1, group=76, version=87)
+    exact['job']['title'] = 'Platform Engineer'
+    excluded = opportunity(1, 1, group=77, version=88)
+    excluded['job']['title'] = 'Synthetic excluded role'
+    assert update(related)['emitted'] == update(exact)['emitted'] == 1
+    assert update(excluded)['emitted'] == 0
+    chosen = [item for item in listing() if item['groupId'] in {uid(75), uid(76)}]
+    assert [(item['title'], item['match']['score']) for item in chosen] == [
+        ('Platform Engineer', 100), ('Automation Specialist', 100),
+    ]
+    assert call(f'/v1/recommendations/{uid(77)}')['reason'] == 'excluded'
+
 print('V1-058 HTTP acceptance passed for recommendation decisions, evidence, ownership and replay.')

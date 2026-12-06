@@ -105,7 +105,7 @@ function normalize(values) {
 }
 
 function validate(body) {
-  if (!body.targetRoles?.length || !body.locations?.length) return 'SEARCH_DIMENSION_REQUIRED';
+  if (!Array.isArray(body.targetRoles) || !body.locations?.length) return 'SEARCH_DIMENSION_REQUIRED';
   if (!['remote', 'hybrid', 'onsite', 'any'].includes(body.remotePolicy)) return 'REMOTE_POLICY_INVALID';
   if (!body.contractTypes?.length || !body.exclusions) return 'SEARCH_DIMENSION_REQUIRED';
   if (!Number.isInteger(body.minimumScore) || body.minimumScore < 0 || body.minimumScore > 100) {

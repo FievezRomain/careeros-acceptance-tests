@@ -26,3 +26,10 @@ Feature: Configure an owned daily opportunity search
     When profile and criteria changes are classified
     Then role, skill, experience, location, work-preference and criteria changes request rematching
     And contact-only and presentation-only changes do not request rematching
+
+  @BR-PRO-013
+  Scenario: Structured discovery can run without role hints
+    Given the person leaves the role hints empty in an otherwise valid search
+    When the person activates the search and a structured source is collected
+    Then the saved criteria and projected signature contain an empty role list
+    And an eligible structured opportunity is discovered

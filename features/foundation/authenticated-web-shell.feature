@@ -23,6 +23,13 @@ Feature: Protect the CareerOS web workspace
     And the next five-day inactivity window begins at that return
 
   @BR-ACC-007
+  Scenario: Active use reuses an access token until Keycloak's expiration
+    Given the Web client has a valid access token
+    When the person uses the workspace before that token expires
+    Then the Web uses the existing token without contacting Keycloak to renew it
+    And the first use after expiration renews the token automatically
+
+  @BR-ACC-007
   Scenario: Idle tabs and API reads in the background do not extend the session
     Given a signed-in person who leaves a tab open without using it
     When the five-day inactivity window ends

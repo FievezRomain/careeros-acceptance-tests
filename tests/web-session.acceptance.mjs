@@ -31,13 +31,13 @@ before(async () => {
 
 after(async () => { await vite?.close(); });
 
-function identityFixture(context) {
+function identityFixture(context, accessLifetime = 300_000) {
   // Every reopening gets fresh tab storage. The origin store and provider session persist.
   const browser = new JSDOM('', { url: 'https://web.example.invalid/app/profile' });
   context.after(() => browser.window.close());
   context.mock.method(Date, 'now', () => now);
   let now = start;
-  let accessExpiresAt = start + 300_000;
+  let accessExpiresAt = start + accessLifetime;
   let activeUser = true;
   let revoked = false;
   let refreshes = 0;
@@ -54,7 +54,7 @@ function identityFixture(context) {
     signinSilent: async () => {
       refreshes++;
       if (revoked) return null;
-      accessExpiresAt = now + 300_000;
+      accessExpiresAt = now + accessLifetime;
       return user;
     },
     removeUser: async () => { activeUser = false; },
@@ -94,6 +94,23 @@ test('BR-ACC-007: passive reads cannot renew an idle session', async context => 
   fixture.at(5 * day);
   assert.equal(await fixture.tab().restore(true), null);
   assert.equal(fixture.refreshes(), 0);
+});
+
+test('BR-ACC-007: the provider expiry drives automatic renewal', async context => {
+  const hour = 3_600_000;
+  const fixture = identityFixture(context, hour);
+  const tab = fixture.tab();
+  await tab.completeSignIn();
+  for (const beforeExpiry of [301_000, 30 * 60_000, hour - 1]) {
+    fixture.at(beforeExpiry);
+    assert.ok(await tab.restore(true));
+    assert.ok(await tab.getAccessToken());
+    assert.equal(fixture.refreshes(), 0);
+  }
+  fixture.at(hour);
+  await Promise.all([tab.restore(true), tab.restore(true)]);
+  assert.ok(await tab.getAccessToken());
+  assert.equal(fixture.refreshes(), 1);
 });
 
 test('BR-ACC-001 BR-ACC-007: refused renewal requires another sign-in', async context => {

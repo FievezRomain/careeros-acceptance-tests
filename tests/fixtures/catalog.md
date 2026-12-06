@@ -30,6 +30,7 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | BR-PRO-010 | Opportunity retrieval receives only a minimum provider-neutral search signature and may be shared only for exactly equivalent normalized search dimensions; individual criteria are never averaged or weakened. |
 | BR-PRO-011 | A signed-in person can download their current profile facts, retained snapshots and search criteria history. The download is restricted to their account and tenant and excludes operational records. |
 | BR-PRO-012 | A projector authorized for an account and tenant can resume reading committed match-relevant Profile changes from its last processed position. Each position stays stable on replay. |
+| BR-PRO-013 | A person may save an active search with no role hints. Structured sources remain available, and open-web discovery uses role hints when present. |
 
 ## Job opportunities
 
@@ -58,6 +59,7 @@ Status: V1 baseline. This document contains functional rules only. Technical des
 | BR-MAT-008 | The person's current criteria determine eligibility and ordering. A relevant profile, criteria or opportunity change reevaluates affected recommendations. Contact-only changes do not. The personalized list preserves the resulting order. The person can inspect the evidence and reason for inclusion or exclusion. |
 | BR-MAT-009 | A full-text opportunity version's completed requirement extraction is reused across profile evaluations that share that version. A link awaiting verification is not submitted for extraction. |
 | BR-MAT-010 | A supported minimum in a verified, unambiguous offer statement is compared with a confirmed profile value on the same scale. A confirmed shortfall on a mandatory minimum is a hard conflict. An unknown value remains unassessed. |
+| BR-MAT-011 | Role hints can prioritize equally suitable opportunities. An opportunity remains eligible for recommendation regardless of whether its title matches a role hint. Explicit exclusions retain their own effect. |
 
 ## Resume and application documents
 

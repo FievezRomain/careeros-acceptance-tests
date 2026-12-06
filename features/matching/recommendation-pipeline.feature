@@ -16,3 +16,11 @@ Feature: Recommendations follow owned opportunity and criteria versions
     When the owner corrects a requirement and a link-only result is discovered
     Then the correction adds a new evaluation and keeps the earlier one readable
     And the link-only result retains unknown requirements without a score
+
+  @BR-MAT-011
+  Scenario: Role hints influence order among equally suitable offers
+    Given a profile qualifies for two offers with different titles
+    When only one title matches an optional role hint
+    Then both offers can produce recommendations with the same compatibility score
+    And the offer with the matching role hint is listed first
+    And an explicitly excluded title retains its exclusion

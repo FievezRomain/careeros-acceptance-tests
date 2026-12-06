@@ -262,6 +262,31 @@ test('V1-044: a signed-in owner completes the V1 journey across the service APIs
     return { job: full, discoveryEvent };
   });
 
+  await stage('BR-PRO-013 structured discovery with empty role hints', async () => {
+    const newAccount = randomUUID();
+    const newcomer = api(services, issue(newAccount, tenantId, scopes));
+    const { data: search } = await newcomer('profile', searchCriteria, {
+      method: 'PUT', body: {
+        targetRoles: [], locations: ['Paris'], remotePolicy: 'any',
+        contractTypes: ['CDI'], exclusions: [], minimumScore: 70,
+        schedule: { timezone: 'UTC', windowStart: '08:00', windowEnd: '10:00' },
+      },
+    });
+    assert.deepEqual(search.criteria.targetRoles, []);
+    assert.deepEqual(search.searchSignature.targetRoles, []);
+    await automation('job', '/v1/internal/discovery/search-snapshots', post({
+      eventId: randomUUID(), eventType: 'profile.match-relevant-change.v1', schemaVersion: '1.0',
+      occurredAt: new Date().toISOString(), correlationId: randomUUID(), idempotencyKey: randomUUID(),
+      accountId: newAccount, tenantId, changedFields: ['searchSignature'],
+      criteriaVersionId: search.criteriaVersionId, state: search.state,
+      schedule: search.schedule, searchSignature: search.searchSignature,
+    }));
+    await automation('job', '/v1/internal/discovery/runs', post({ scheduledAt: '2026-01-03T08:30:00Z' }));
+    const { data: found } = await newcomer('job', '/v1/jobs');
+    assert.ok(found.items.some(offer => offer.source.kind === 'greenhouse'));
+    assert.ok(found.items.every(offer => offer.source.kind === 'greenhouse'));
+  });
+
   const { pins, recommendationEvent } = await stage('owned recommendation and exactly one notification', async () => {
     const { data: challenge } = await bot('communication', '/v1/internal/telegram-link-challenges',
       post({ updateId: 1, chatId: 8901234, senderId: 8901234, chatType: 'private' }, 201));
